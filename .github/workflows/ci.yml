@@ -5,8 +5,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      retry_windows_from:
+        description: Failed CI run on this branch whose four Unix runtimes should be reused
+        type: string
+        required: false
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -16,9 +22,12 @@ concurrency:
 jobs:
   runtimes:
     uses: ./.github/workflows/runtime.yml
+    with:
+      retry_windows_from: ${{ inputs.retry_windows_from || '' }}
 
   source:
     name: Check workflows and scripts
+    if: ${{ !inputs.retry_windows_from }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -34,8 +43,8 @@ jobs:
           python3 -m py_compile scripts/*.py
           python3 scripts/test-release.py
 
-  license:
-    name: Select Wolfram CI license
+  prepare:
+    name: ${{ inputs.retry_windows_from && 'Restore verified macOS and Linux runtimes for packaging' || 'Select Wolfram CI license' }}
     if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     outputs:
@@ -43,7 +52,28 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: ${{ inputs.retry_windows_from && '0' || '1' }}
           persist-credentials: false
+      - if: inputs.retry_windows_from
+        name: Verify the previous run and its build inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_RUN: ${{ inputs.retry_windows_from }}
+        run: |
+          [[ $GITHUB_REF == refs/heads/* && $GITHUB_REF != refs/heads/main && $PREVIOUS_RUN =~ ^[0-9]+$ ]]
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS_RUN")
+          base=$(jq -er --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
+            select(.head_repository.full_name == $repo and .head_branch == $branch and
+              .path == ".github/workflows/ci.yml" and .conclusion == "failure") | .head_sha' <<< "$previous")
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --exit-code "$base" HEAD -- scripts/runtime.py scripts/runtime-sources.txt scripts/singular-data-path.patch \
+            scripts/COPYING.RUNTIME scripts/test-native.py SingularLink/Resources/bridge.sing
+          # A Windows compiler command cannot affect either Unix build.
+          git diff --exit-code --ignore-matching-lines='^    Windows-\*) export ' "$base" HEAD -- scripts/build-runtime.sh
+          expected=$(python3 scripts/runtime.py systems | tr ' ' '\n' | grep -v '^Windows-' | sort)
+          passed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS_RUN/jobs" \
+            --jq '.jobs[] | select(.conclusion == "success") | .name | select(startswith("runtimes / Linux-") or startswith("runtimes / MacOSX-")) | ltrimstr("runtimes / ")' | sort)
+          [[ $passed == "$expected" ]]
       - id: machine
         env:
           WOLFRAM_MATHPASS_B64: ${{ secrets.WOLFRAM_MATHPASS_B64 }}
@@ -53,12 +83,12 @@ jobs:
 
   package:
     name: Wolfram tests and installed archive
-    needs: [license, runtimes]
+    needs: [prepare, runtimes]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     container:
       image: wolframresearch/wolframengine:15.0@sha256:3ac08d6aaa33e6dccdda38d14cf8a7e5c22cc84d037a1a7562900914a487ef65
-      options: --user root --init --hostname ${{ needs.license.outputs.machine }}
+      options: --user root --init --hostname ${{ needs.prepare.outputs.machine }}
     env:
       QT_QPA_PLATFORM: offscreen
       WOLFRAMSCRIPT_ENTITLEMENTID: ${{ secrets.WOLFRAM_MATHPASS_B64 == '' && secrets.WOLFRAMSCRIPT_ENTITLEMENTID || '' }}
@@ -74,6 +104,13 @@ jobs:
       - uses: ./.github/actions/wolfram-license
         with:
           mathpass: ${{ secrets.WOLFRAM_MATHPASS_B64 }}
+      - if: inputs.retry_windows_from
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: runtime-[LM]*
+          path: build/incoming
+          run-id: ${{ inputs.retry_windows_from }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: runtime-*

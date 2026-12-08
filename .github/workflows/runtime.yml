@@ -2,6 +2,10 @@ name: Bundled runtimes
 
 on:
   workflow_call:
+    inputs:
+      retry_windows_from:
+        type: string
+        default: ''
   workflow_dispatch:
 
 permissions:
@@ -9,9 +13,23 @@ permissions:
 
 jobs:
   sources:
-    name: Fetch corresponding source once
+    name: ${{ inputs.retry_windows_from && 'Package the corrected Windows build recipe' || 'Fetch corresponding source once' }}
     runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.runners.outputs.matrix }}
     steps:
+      - id: runners
+        env:
+          PREVIOUS_RUN: ${{ inputs.retry_windows_from }}
+        run: |
+          matrix=$(jq -cn --arg previous "$PREVIOUS_RUN" '[
+            {system:"Linux-x86-64", runner:"ubuntu-22.04"},
+            {system:"Linux-ARM64", runner:"ubuntu-22.04-arm"},
+            {system:"MacOSX-ARM64", runner:"macos-26"},
+            {system:"MacOSX-x86-64", runner:"macos-15-intel"},
+            {system:"Windows-x86-64", runner:"windows-2025"}
+          ] | {include: map(select($previous == "" or .system == "Windows-x86-64"))}')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -33,13 +51,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {system: Linux-x86-64, runner: ubuntu-22.04}
-          - {system: Linux-ARM64, runner: ubuntu-22.04-arm}
-          - {system: MacOSX-ARM64, runner: macos-26}
-          - {system: MacOSX-x86-64, runner: macos-15-intel}
-          - {system: Windows-x86-64, runner: windows-2025}
+      matrix: ${{ fromJSON(needs.sources.outputs.matrix) }}
     env:
       SYSTEM: ${{ matrix.system }}
     steps:

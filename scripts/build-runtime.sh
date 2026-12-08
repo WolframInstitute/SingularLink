@@ -29,7 +29,7 @@ unset CPATH LIBRARY_PATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH CPPFLAGS LDFLAGS
 case "$system" in
     MacOSX-*) export MACOSX_DEPLOYMENT_TARGET=13.0 ;;
     Linux-*) export CXX='g++ -static-libgcc -static-libstdc++' ;;
-    Windows-*) export CC='gcc -static-libgcc' CXX='g++ -static-libgcc -static-libstdc++' ;;
+    Windows-*) export CC='gcc -static-libgcc' CXX='g++ -D_GNU_SOURCE -static-libgcc -static-libstdc++' ;;
 esac
 case "$system" in
     *-x86-64) baseline=x86_64; export CFLAGS='-O2 -march=x86-64 -mtune=generic' ;;
