@@ -1,3 +1,8 @@
-SingularLink is distributed under GPL-2.0-or-later. The accompanying LICENSE contains version 2.
+SingularLink is distributed under GPL-2.0-or-later. LICENSE contains version 2.
 Its session and object interface follows Wolfram Institute's PARILink.
-Singular is a separately installed program. Its executable and native libraries are distributed by their respective projects.
+
+Platform paclets include Singular, distributed under GPL version 2 or version 3,
+and its runtime dependencies. Their license and copyright notices are in
+Runtime/licenses. The SingularLink-runtime-sources.tar.gz asset beside the
+platform paclets includes the matching sources and build instructions:
+https://github.com/WolframInstitute/SingularLink/releases

@@ -20,7 +20,7 @@ SeeAlso: [SingularSession, SingularExecute]
 | | | |
 | --- | --- | --- |
 | TimeConstraint | 30 | default maximum seconds per request, or Infinity |
-| "Executable" | Automatic | path to the Singular program, otherwise resolved from SINGULARLINK_EXECUTABLE, PATH and standard macOS locations |
+| "Executable" | Automatic | a path to Singular; Automatic uses SINGULARLINK_EXECUTABLE when set, then the bundled program |
 
 ## Basic Examples
 

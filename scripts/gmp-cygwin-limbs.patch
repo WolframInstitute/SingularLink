@@ -1,0 +1,24 @@
+--- a/configure.ac
++++ b/configure.ac
+@@ -2076,3 +2076,8 @@
+ 	  *-*-mingw* | *-*-msys | *-*-cygwin)
+-	    limb_64=longlong
++	    # Cygwin uses 64-bit long with the Windows x64 calling convention.
++	    # Match its system ulong typedef in clients such as FLINT.
++	    case $host in
++	      *-*-cygwin) limb_64=long ;;
++	      *)          limb_64=longlong ;;
++	    esac
+ 	    CALLING_CONVENTIONS_OBJS_64=""
+--- a/configure
++++ b/configure
+@@ -5731,3 +5731,8 @@
+ 	  *-*-mingw* | *-*-msys | *-*-cygwin)
+-	    limb_64=longlong
++	    # Cygwin uses 64-bit long with the Windows x64 calling convention.
++	    # Match its system ulong typedef in clients such as FLINT.
++	    case $host in
++	      *-*-cygwin) limb_64=long ;;
++	      *)          limb_64=longlong ;;
++	    esac
+ 	    CALLING_CONVENTIONS_OBJS_64=""

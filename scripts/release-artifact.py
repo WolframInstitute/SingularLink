@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import tarfile
 
+from runtime import SYSTEMS
+
 ROOT = Path(__file__).resolve().parents[1]
 PACLET = ROOT / "SingularLink"
 
@@ -35,14 +37,17 @@ def run(args):
         git("merge-base", "--is-ancestor", commit, "origin/main")
 
     directory = args.directory
-    archive = directory / f"WolframInstitute__SingularLink-{version}.paclet"
+    common = f"WolframInstitute__SingularLink-{version}.paclet"
+    archives = [directory / f"WolframInstitute__SingularLink-{system}-{version}.paclet" for system in SYSTEMS]
+    sources = directory / 'SingularLink-runtime-sources.tar.gz'
     bundle = directory / "pacletpage-build.tar.gz"
     metadata = directory / "build.json"
     checksums = directory / "SHA256SUMS"
     if args.action == "stage":
         directory.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / "build" / archive.name, archive)
-        if digest(archive) != digest(PACLET / "build" / archive.name):
+        for file in [*archives, sources]:
+            shutil.copyfile(ROOT / "build" / file.name, file)
+        if digest(ROOT / "build/common" / common) != digest(PACLET / "build" / common):
             raise ValueError("The archived PacletPage build differs from the tested paclet")
         with tarfile.open(bundle, "w:gz") as tar:
             def include(member):
@@ -52,12 +57,12 @@ def run(args):
         metadata.write_text(json.dumps(info, sort_keys=True) + "\n", encoding="utf-8")
     if json.loads(metadata.read_text(encoding="utf-8")) != info:
         raise ValueError("Artifact provenance differs from the release commit or version")
-    lines = "".join(f"{digest(file)}  {file.name}\n" for file in (archive, bundle, metadata))
+    lines = "".join(f"{digest(file)}  {file.name}\n" for file in (*archives, sources, bundle, metadata))
     if args.action == "stage":
         checksums.write_text(lines, encoding="ascii")
     elif checksums.read_text(encoding="ascii") != lines:
         raise ValueError("Artifact checksum mismatch")
-    print(f"{archive.name}  {commit}  SHA-256 {lines.split()[0]}")
+    print(f"Verified {len(archives)} platform paclets and corresponding sources for {commit}")
 
 
 if __name__ == "__main__":

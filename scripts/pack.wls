@@ -7,7 +7,8 @@ If[!AssociationQ[result] || !TrueQ[result["Load"]["OK"]] || result["Documentatio
 	Print["PacletPage could not verify the archive: ", InputForm[result]]; Exit[1]];
 build = FileNameJoin[{repository, "build"}];
 If[!DirectoryQ[build], CreateDirectory[build]];
-archive = FileNameJoin[{build, FileNameTake[result["Archive"]]}];
+archive = FileNameJoin[{build, "common", FileNameTake[result["Archive"]]}];
+If[!DirectoryQ[DirectoryName[archive]], CreateDirectory[DirectoryName[archive]]];
 If[restore,
 	If[!FileExistsQ[archive] || !SameQ @@ (FileHash[#,"SHA256"]& /@ {archive,result["Archive"]}),
 		Print["The restored build differs from the tested paclet."]; Exit[1]],

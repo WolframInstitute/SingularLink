@@ -15,7 +15,7 @@ Categories: [Algebra]
 
 ## Details & Options
 
-- Install Singular separately and start an interpreter with [StartSingularSession]().
+- Start the bundled Singular interpreter with [StartSingularSession]().
 - A session owns the native ring and its retained objects. Close it with [DeleteObject]().
 - Transfer exact polynomial data with [SingularPolynomial]() and [SingularPolynomialRules]().
 

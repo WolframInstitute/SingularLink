@@ -1,6 +1,6 @@
 # Testing SingularLink by hand
 
-Use a fresh Wolfram kernel with Singular installed. Load the paclet from a local archive or follow the checkout instructions in the [README](../README.md). The [polynomial ideals tutorial](en/Tutorials/PolynomialIdeals.md) also builds into an evaluated Documentation Center notebook.
+Install the platform paclet in a fresh Wolfram kernel as shown in the [README](../README.md). The [polynomial ideals tutorial](en/Tutorials/PolynomialIdeals.md) also builds into an evaluated Documentation Center notebook.
 
 ## Reconstruct an ideal from its primary components
 
