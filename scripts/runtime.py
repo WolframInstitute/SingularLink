@@ -60,8 +60,9 @@ def fetch_sources(system):
 
 def source_kit():
     files = fetch_sources('Windows-x86-64') + [
-        ROOT / 'scripts' / name for name in (*LOCKS, 'runtime.py', 'build-runtime.sh', 'singular-data-path.patch', 'COPYING.RUNTIME')
+        ROOT / 'scripts' / name for name in (*LOCKS, 'runtime.py', 'build-runtime.sh', 'COPYING.RUNTIME')
     ]
+    files.extend(sorted((ROOT / 'scripts').glob('*.patch')))
     files.append(ROOT / 'docs/bundling.md')
     output = ROOT / 'build/SingularLink-runtime-sources.tar.gz'
     with tarfile.open(output.with_suffix('.part'), 'w:gz', compresslevel=1) as kit:

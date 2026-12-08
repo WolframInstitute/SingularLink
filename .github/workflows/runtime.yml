@@ -50,7 +50,7 @@ jobs:
         id: cache
         with:
           path: build/runtimes/${{ matrix.system }}/runtime.tar.gz
-          key: singular-runtime-${{ matrix.system }}-${{ hashFiles('scripts/build-runtime.sh', 'scripts/runtime.py', 'scripts/*-sources.txt', 'scripts/cygwin-runtime.txt', 'scripts/singular-data-path.patch', 'scripts/COPYING.RUNTIME') }}
+          key: singular-runtime-${{ matrix.system }}-${{ hashFiles('scripts/build-runtime.sh', 'scripts/runtime.py', 'scripts/*-sources.txt', 'scripts/singular-data-path.patch', 'scripts/COPYING.RUNTIME') }}-${{ runner.os == 'Windows' && hashFiles('scripts/cygwin-runtime.txt', 'scripts/*-cygwin-*.patch') || 'unix' }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

@@ -4,6 +4,6 @@ Use a 64-bit Linux or macOS compiler toolchain, or GCC in 64-bit Cygwin on Windo
 
 The script checks every download against `scripts/runtime-sources.txt` and, on Windows, `scripts/cygwin-runtime.txt`. The source kit includes these exact downloads so it can be rebuilt offline. Each build produces `build/runtimes/<SystemID>/runtime.tar.gz` with Singular, its standard libraries, finite-field tables and license notices. The Windows build also includes its Cygwin DLL. Tools invoked separately by specialized Singular libraries retain their own installation requirements.
 
-The included Singular patch lets the interpreter find its libraries and finite-field tables when the installation directory contains a search-path separator.
+The Singular patch lets the interpreter find its libraries and finite-field tables when the installation directory contains a search-path separator. The Windows build also patches GMP to use Cygwin’s 64-bit `unsigned long` for its limbs. FLINT then uses the same type as the Cygwin system headers.
 
 `make all` builds and tests the local platform paclet. `make test-singular` runs the Wolfram integration suites. `make benchmark` measures calls against a real interpreter. For a source checkout, `PacletDirectoryLoad[ExpandFileName["SingularLink"]]` loads the Wolfram code. Set `SINGULARLINK_EXECUTABLE` or the session's `"Executable"` option to test another installation.

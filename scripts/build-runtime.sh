@@ -43,6 +43,9 @@ gmp=(gmp-*/)
 host=$baseline-$("${gmp[0]}config.guess" | cut -d- -f2-)
 (
     cd gmp-*/
+    if [[ $system == Windows-* ]]; then
+        patch -p1 < "$root/scripts/gmp-cygwin-limbs.patch"
+    fi
     gmp_options=(--with-pic); if [[ $baseline == x86_64 ]]; then gmp_options+=(--enable-fat); fi
     ./configure "${common[@]}" --build="$host" "${gmp_options[@]}"
     make -j"$jobs" && make install
