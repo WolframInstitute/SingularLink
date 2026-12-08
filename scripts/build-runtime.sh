@@ -30,8 +30,9 @@ case "$system" in
     MacOSX-*) export MACOSX_DEPLOYMENT_TARGET=13.0 ;;
     Linux-*) export CXX='g++ -static-libgcc -static-libstdc++' ;;
     Windows-*)
-        export CC='gcc -static-libgcc' CXX='g++ -D_GNU_SOURCE -static-libgcc -static-libstdc++'
-        (cd singular-*/ && patch -p1 < "$root/scripts/singular-cygwin-factory.patch")
+        # Expose strdup and the BSD qsort_r signature used by Singular.
+        export CC='gcc -static-libgcc' CXX='g++ -D_DEFAULT_SOURCE -static-libgcc -static-libstdc++'
+        (cd singular-*/ && patch -p1 < "$root/scripts/singular-cygwin-headers.patch")
         ;;
 esac
 case "$system" in
