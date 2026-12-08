@@ -6,4 +6,5 @@
 /SingularLink/ResourceDefinition.nb
 /SingularLink/Documentation/
 *.paclet
+__pycache__/
 .DS_Store

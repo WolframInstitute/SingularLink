@@ -7,7 +7,7 @@ password = Environment["WOLFRAM_CLOUD_PASSWORD"];
 If[!AllTrue[{account,password}, StringQ[#] && # =!= "" &], Print["Configure the Wolfram Cloud publishing credentials."]; Exit[1]];
 Quiet[CloudConnect[account, password]];
 Clear[password];
-If[!TrueQ[$CloudConnected] || $CloudUserID =!= account, Print["The publishing account could not be authenticated."]; Exit[1]];
+If[!TrueQ[$CloudConnected], Print["The publishing account could not be authenticated."]; Exit[1]];
 result = PublishPacletPage[paclet, "SingularLink", "Account" -> account, "Build" -> False,
 	"ResourceOptions" -> {"Build" -> False, "Parallel" -> False},
 	"CheckOptions" -> {"Wait" -> 600}];
