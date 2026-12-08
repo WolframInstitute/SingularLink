@@ -5,8 +5,8 @@
 # line, base64-encoded: machine name, MathID, activation key and password, with tabs between
 # them. The name is its first part. Without a license line the name is singularlink-ci.
 #
-# The CI and Release workflows give this name to the job container as its host name; see
-# CONTRIBUTING.md, "Continuous integration". Only the name is printed, never the rest of the line.
+# The CI and Release workflows give this name to the job container as its hostname.
+# See docs/workflows.md for the repository secret setup.
 set -eu
 
 # Read the line as bytes, so that no tool reports text that is not valid in the locale.

@@ -45,7 +45,7 @@ runs:
 
         if [ -n "$WOLFRAM_MATHPASS_B64" ]; then
           expected_name="$("$GITHUB_WORKSPACE/scripts/license-machine-name.sh")" || {
-            echo "::error title=Wolfram license::WOLFRAM_MATHPASS_B64 is not the base64 text of a license line; see CONTRIBUTING.md, \"Continuous integration\"."
+            echo "::error title=Wolfram license::WOLFRAM_MATHPASS_B64 must contain a base64-encoded license file. See docs/workflows.md."
             exit 1
           }
           container_name="$(uname -n)"
@@ -64,7 +64,7 @@ runs:
         elif [ -n "${WOLFRAMSCRIPT_ENTITLEMENTID:-}" ]; then
           echo "License: on-demand entitlement"
         else
-          echo "::error title=Missing Wolfram license::Neither WOLFRAM_MATHPASS_B64 nor WOLFRAMSCRIPT_ENTITLEMENTID is set. Add one as a repository secret; see CONTRIBUTING.md, \"Continuous integration\"."
+          echo "::error title=Missing Wolfram license::Configure WOLFRAM_MATHPASS_B64 or WOLFRAMSCRIPT_ENTITLEMENTID as described in docs/workflows.md."
           show_identity
           exit 1
         fi
