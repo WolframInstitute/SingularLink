@@ -90,14 +90,42 @@ strip "$runtime/bin/$program"
 if [[ $system == Windows-* ]]; then
     while read -r _ url; do
         file=${url##*/}
-        if [[ $file == *-x86_64.tar.xz ]]; then
-            mkdir -p "$runtime/licenses/Cygwin"
-            tar -xOf "$sources/$file" usr/bin/cygwin1.dll > "$runtime/bin/cygwin1.dll"
-            for notice in COPYING CYGWIN_LICENSE; do
-                tar -xOf "$sources/$file" "usr/share/doc/Cygwin/$notice" > "$runtime/licenses/Cygwin/$notice"
-            done
-        fi
+        case "$file" in
+            cygwin-*-src.tar.xz) continue ;;
+            cygwin-*-x86_64.tar.xz)
+                dll=cygwin1.dll
+                mkdir -p "$runtime/licenses/Cygwin"
+                for notice in COPYING CYGWIN_LICENSE; do
+                    tar -xOf "$sources/$file" "usr/share/doc/Cygwin/$notice" > "$runtime/licenses/Cygwin/$notice"
+                done ;;
+            libintl8-*-x86_64.tar.xz) dll=cygintl-8.dll ;;
+            libiconv2-*-x86_64.tar.xz) dll=cygiconv-2.dll ;;
+            gettext-*-src.tar.xz|libiconv-*-src.tar.xz)
+                package=${file%-src.tar.xz}
+                upstream=${package%-*}
+                notices=("$upstream/AUTHORS" "$upstream/COPYING")
+                if [[ $upstream == gettext-* ]]; then
+                    original="$upstream.tar.lz"
+                    notices+=("$upstream/gettext-runtime/intl/AUTHORS" "$upstream/gettext-runtime/intl/COPYING.LIB")
+                else
+                    original="$upstream.tar.gz"
+                    notices+=("$upstream/COPYING.LIB")
+                fi
+                tar -xf "$sources/$file" -C "$work" "$package.src/$original"
+                mkdir -p "$runtime/licenses/$upstream"
+                tar -xf "$work/$package.src/$original" -C "$runtime/licenses/$upstream" --strip-components=1 "${notices[@]}"
+                continue ;;
+            *) echo "Unknown Cygwin package: $file" >&2; exit 1 ;;
+        esac
+        tar -xOf "$sources/$file" "usr/bin/$dll" > "$runtime/bin/$dll"
+        chmod 755 "$runtime/bin/$dll"
     done < "$root/scripts/cygwin-runtime.txt"
+    for binary in "$runtime/bin/"*; do
+        imports=$(objdump -p "$binary")
+        while read -r dll; do
+            [[ -f "$runtime/bin/$dll" ]] || { echo "$(basename "$binary") needs $dll" >&2; exit 1; }
+        done < <(awk '$1 == "DLL" && $2 == "Name:" && tolower($3) ~ /^cyg.*\.dll$/ { print $3 }' <<< "$imports")
+    done
 fi
 case "$system" in
     MacOSX-*)

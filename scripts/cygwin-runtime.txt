@@ -1,2 +1,6 @@
 b5115799f46d4b10864aaff7a8a1b5e3e7b1bce03727c774f94d678c8dd69275 https://mirrors.dotsrc.org/cygwin/x86_64/release/cygwin/cygwin-3.6.12-1-x86_64.tar.xz
 a7568019f048f95a61243b0ab389357947851a33ec50d7f6e8d8542aaee00150 https://mirrors.dotsrc.org/cygwin/src/release/cygwin/cygwin-3.6.12-1-src.tar.xz
+742f610cc82e47136e29eba3c7b6ad122b06725ebe25bb8ff42f12ae1758b4a1 https://mirrors.dotsrc.org/cygwin/x86_64/release/gettext/libintl8/libintl8-0.26-2-x86_64.tar.xz
+dfbccfe9d0543374c0019d1a7bf2d6603b23dd2e57a00fc0cf61f233ce958afc https://mirrors.dotsrc.org/cygwin/src/release/gettext/gettext-0.26-2-src.tar.xz
+c424218c7ef7d82a3481d5aa7f1f1dda8364524fb86b687871184647ec59fcbf https://mirrors.dotsrc.org/cygwin/x86_64/release/libiconv/libiconv2/libiconv2-1.19-2-x86_64.tar.xz
+c8cfab83524251921a10a29293b583c034a8e5d7f165588adf1923e416dc1647 https://mirrors.dotsrc.org/cygwin/src/release/libiconv/libiconv-1.19-2-src.tar.xz

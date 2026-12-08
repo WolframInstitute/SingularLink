@@ -68,9 +68,13 @@ jobs:
           git merge-base --is-ancestor "$base" HEAD
           git diff --exit-code "$base" HEAD -- scripts/runtime.py scripts/runtime-sources.txt scripts/singular-data-path.patch \
             scripts/COPYING.RUNTIME scripts/test-native.py SingularLink/Resources/bridge.sing
-          # Compare the exact recipe outside the Windows-specific case arm.
+          # Compare the exact recipe outside the Windows compiler and DLL packaging blocks.
           unix_recipe() {
-            awk '/^    Windows-\*\)/ { windows = 1 } !windows { print } /;;$/ { windows = 0 }'
+            awk '/^    Windows-\*\)/ { arm = 1 }
+                 /^if \[\[ \$system == Windows-\* \]\]; then$/ { dlls = 1 }
+                 !arm && !dlls { print }
+                 /;;$/ { arm = 0 }
+                 /^fi$/ { dlls = 0 }'
           }
           diff <(git show "$base:scripts/build-runtime.sh" | unix_recipe) <(unix_recipe < scripts/build-runtime.sh)
           expected=$(python3 scripts/runtime.py systems | tr ' ' '\n' | grep -v '^Windows-' | sort)

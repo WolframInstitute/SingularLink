@@ -78,7 +78,7 @@ jobs:
       - if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
         uses: cygwin/cygwin-install-action@5a1b0cd107181fa6bb6bf3f90d500f4fb3132f18 # v7.0.0
         with:
-          packages: gcc-core gcc-g++ make m4 bison flex libtool pkg-config curl python3 patch diffutils
+          packages: gcc-core gcc-g++ make m4 bison flex libtool pkg-config curl python3 patch diffutils lzip
           add-to-path: false
           install-dir: 'D:\cygwin'
       - if: runner.os != 'Windows' && steps.cache.outputs.cache-hit != 'true'
