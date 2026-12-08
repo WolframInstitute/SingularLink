@@ -11,7 +11,7 @@ all: check test test-native test-singular build
 
 runtime: $(RUNTIME)/unpacked/.ready
 
-$(RUNTIME)/runtime.tar.gz: scripts/build-runtime.sh scripts/runtime.py scripts/runtime-sources.txt scripts/cygwin-runtime.txt
+$(RUNTIME)/runtime.tar.gz: scripts/build-runtime.sh scripts/runtime.py scripts/runtime-sources.txt scripts/cygwin-runtime.txt scripts/singular-data-path.patch scripts/COPYING.RUNTIME
 	scripts/build-runtime.sh
 
 $(RUNTIME)/unpacked/.ready: $(RUNTIME)/runtime.tar.gz

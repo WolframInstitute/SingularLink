@@ -47,6 +47,7 @@ def check(executable, bridge, directory):
         "empty": b"poly\nrules\n0",
         "decomposition": b"int\ninteger\n2",
         "field": b"poly\nrules\n7\n1,0:-1\n0,0:1",
+        "finiteFieldTable": b"int\ninteger\n1",
         "extension": b"number\nunavailable\n",
         "integerRing": b"poly\nunavailable\n",
     }
@@ -62,6 +63,7 @@ def check(executable, bridge, directory):
         'if(size(reduce(i,std(j))) || size(reduce(j,std(i)))){ERROR("incorrect intersection");}',
         f'slinkFormat(size(components),"Copy",{path("decomposition")});',
         'ring f=7,(x,y),dp;', f'slinkRules(1-x,{path("field")});',
+        'ring gf=(5^2,a),u,dp;', f'slinkFormat(a^24==1,"Copy",{path("finiteFieldTable")});',
         'ring k=(0,a),u,dp; minpoly=a^2+1;', f'slinkFormat(number(a),"Copy",{path("extension")});',
         'ring z=integer,u,dp;', f'slinkRules(u,{path("integerRing")});',
     ]

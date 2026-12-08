@@ -59,7 +59,9 @@ def fetch_sources(system):
 
 
 def source_kit():
-    files = fetch_sources('Windows-x86-64') + [ROOT / 'scripts' / n for n in (*LOCKS, 'runtime.py', 'build-runtime.sh')]
+    files = fetch_sources('Windows-x86-64') + [
+        ROOT / 'scripts' / name for name in (*LOCKS, 'runtime.py', 'build-runtime.sh', 'singular-data-path.patch', 'COPYING.RUNTIME')
+    ]
     files.append(ROOT / 'docs/bundling.md')
     output = ROOT / 'build/SingularLink-runtime-sources.tar.gz'
     with tarfile.open(output.with_suffix('.part'), 'w:gz', compresslevel=1) as kit:
@@ -120,6 +122,10 @@ def check_layout(root, system):
             raise ValueError(f'Missing runtime license: {item}')
     if system.startswith('Windows') and not all((root / x).is_file() for x in ('bin/cygwin1.dll', 'licenses/Cygwin/CYGWIN_LICENSE')):
         raise ValueError('Missing Cygwin runtime or license')
+    if system.startswith(('Linux', 'Windows')):
+        for notice in ('COPYING3', 'COPYING.RUNTIME'):
+            if not (root / 'licenses/GCC' / notice).is_file():
+                raise ValueError(f'Missing GCC runtime notice: {notice}')
 
 
 def archived_files(archive):

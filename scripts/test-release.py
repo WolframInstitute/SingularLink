@@ -63,6 +63,19 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             release.run(self.inputs)
 
+    def test_missing_platform_or_source(self):
+        assets = [f"WolframInstitute__SingularLink-{system}-0.1.0.paclet" for system in release.SYSTEMS]
+        for name in [*assets, "SingularLink-runtime-sources.tar.gz"]:
+            with self.subTest(name=name):
+                asset = self.inputs.directory / name
+                backup = asset.with_suffix(".saved")
+                asset.rename(backup)
+                try:
+                    with self.assertRaises(FileNotFoundError):
+                        release.run(self.inputs)
+                finally:
+                    backup.rename(asset)
+
     def test_another_build_commit(self):
         manifest = self.inputs.directory / "build.json"
         data = json.loads(manifest.read_text(encoding="utf-8"))

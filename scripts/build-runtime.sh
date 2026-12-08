@@ -52,6 +52,7 @@ host=$baseline-$("${gmp[0]}config.guess" | cut -d- -f2-)
 export CPPFLAGS="-I$prefix/include" LDFLAGS="-L$prefix/lib" PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
 (cd cddlib-*/ && ./configure "${common[@]}" && make -j"$jobs" && make install)
 cd singular-*/
+patch -p1 < "$root/scripts/singular-data-path.patch"
 ./configure "${common[@]}" --with-gmp="$prefix" --with-flint=yes --without-ntl --without-readline --without-python --without-dbm \
     --enable-p-procs-static --disable-p-procs-dynamic --enable-gfanlib \
     --with-builtinmodules=gfanlib,syzextra,customstd,interval,subsets,loctriv,gitfan,freealgebra
@@ -73,6 +74,11 @@ for package in "$work"/{singular,gmp,mpfr,flint,cddlib}-*/; do
         cp "$package/$notice" "$runtime/licenses/$name/$notice"
     done
 done
+if [[ $system == Linux-* || $system == Windows-* ]]; then
+    mkdir -p "$runtime/licenses/GCC"
+    cp "$root/scripts/COPYING.RUNTIME" "$runtime/licenses/GCC/"
+    cp GPL3 "$runtime/licenses/GCC/COPYING3"
+fi
 strip "$runtime/bin/$program"
 if [[ $system == Windows-* ]]; then
     while read -r _ url; do

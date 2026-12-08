@@ -3,5 +3,7 @@
 *.wlt text eol=lf
 *.wls text eol=lf
 *.sh text eol=lf
+*.patch text eol=lf
 /scripts/*-sources.txt text eol=lf
 /scripts/cygwin-runtime.txt text eol=lf
+/scripts/COPYING.RUNTIME text eol=lf whitespace=-blank-at-eof
