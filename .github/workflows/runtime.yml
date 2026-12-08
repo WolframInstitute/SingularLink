@@ -1,0 +1,65 @@
+name: Bundled runtimes
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: Linux-x86-64, runner: ubuntu-22.04}
+          - {system: Linux-ARM64, runner: ubuntu-22.04-arm}
+          - {system: MacOSX-ARM64, runner: macos-26}
+          - {system: MacOSX-x86-64, runner: macos-15-intel}
+          - {system: Windows-x86-64, runner: windows-2025}
+    env:
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: build/runtimes/${{ matrix.system }}/runtime.tar.gz
+          key: singular-runtime-${{ matrix.system }}-${{ hashFiles('scripts/build-runtime.sh', 'scripts/*-sources.txt', 'scripts/cygwin-runtime.txt') }}
+      - if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y build-essential bison flex libtool-bin m4 pkg-config
+      - if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
+        uses: cygwin/cygwin-install-action@5a1b0cd107181fa6bb6bf3f90d500f4fb3132f18 # v7.0.0
+        with:
+          packages: gcc-core gcc-g++ make m4 bison flex libtool pkg-config curl perl-Digest-SHA patch diffutils
+          add-to-path: false
+          install-dir: 'D:\cygwin'
+      - if: runner.os != 'Windows' && steps.cache.outputs.cache-hit != 'true'
+        run: scripts/build-runtime.sh > "$RUNNER_TEMP/build.log" 2>&1 || { tail -100 "$RUNNER_TEMP/build.log"; exit 1; }
+      - if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          & 'D:\cygwin\bin\bash.exe' --login -c 'cd "$(cygpath -u "$GITHUB_WORKSPACE")" && scripts/build-runtime.sh > /tmp/build.log 2>&1 || { tail -100 /tmp/build.log; exit 1; }'
+          exit $LASTEXITCODE
+      - name: Run a calculation with the relocated interpreter
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/Singular runtime"
+          mkdir -p "$root"
+          tar -xzf "build/runtimes/$SYSTEM/runtime.tar.gz" -C "$root"
+          program="$root/bin/Singular"
+          if [[ $RUNNER_OS == Windows ]]; then program=$(cygpath -w "$program.exe"); fi
+          python scripts/test-native.py --source SingularLink/Resources/bridge.sing --executable "$program"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runtime-${{ matrix.system }}
+          path: build/runtimes/${{ matrix.system }}/runtime.tar.gz
+          if-no-files-found: error
+          compression-level: 0

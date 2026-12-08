@@ -14,6 +14,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  runtimes:
+    uses: ./.github/workflows/runtime.yml
+
   source:
     name: Check workflows and scripts
     runs-on: ubuntu-24.04

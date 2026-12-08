@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Build a relocatable Singular from pinned sources without installing into the host.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+case "$(uname -s)/$(uname -m)" in
+    Darwin/arm64) system=MacOSX-ARM64 ;;
+    Darwin/x86_64) system=MacOSX-x86-64 ;;
+    Linux/aarch64) system=Linux-ARM64 ;;
+    Linux/x86_64) system=Linux-x86-64 ;;
+    CYGWIN*/x86_64) system=Windows-x86-64 ;;
+    *) echo "Unsupported build host: $(uname -sm)" >&2; exit 1 ;;
+esac
+work=$(mktemp -d /tmp/singularlink-build.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+output="$root/build/runtimes/$system"
+sources="$root/build/runtime-sources"
+mkdir -p "$sources" "$output"
+cd "$work"
+while read -r checksum url; do
+    file=${url##*/}
+    if [[ ! -f $sources/$file ]]; then
+        curl --fail --location --silent --show-error --retry 3 "$url" -o "$work/$file"
+        echo "$checksum  $work/$file" | shasum -a 256 -c -
+        mv "$work/$file" "$sources/$file"
+    fi
+    echo "$checksum  $sources/$file" | shasum -a 256 -c -
+    tar -xf "$sources/$file"
+done < "$root/scripts/runtime-sources.txt"
+
+jobs=${SINGULARLINK_BUILD_JOBS:-4}
+prefix="$work/prefix"
+export LC_ALL=C CC=cc CXX=c++ CFLAGS=-O2 CXXFLAGS='-O2 -std=c++11'
+unset CPATH LIBRARY_PATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH CPPFLAGS LDFLAGS
+case "$system" in
+    MacOSX-*) export MACOSX_DEPLOYMENT_TARGET=13.0 ;;
+    Windows-*) export CC='gcc -static-libgcc' CXX='g++ -static-libgcc -static-libstdc++' ;;
+esac
+case "$system" in
+    *-x86-64) baseline=x86_64; export CFLAGS='-O2 -march=x86-64 -mtune=generic' ;;
+    *) baseline=aarch64; export CFLAGS='-O2 -march=armv8-a' ;;
+esac
+export CXXFLAGS="$CFLAGS -std=c++11"
+common=(--prefix="$prefix" --disable-shared --enable-static)
+# Set the GMP and FLINT configure CPU as well as the compiler flags. Both tune
+# their assembly for the build machine otherwise.
+gmp=(gmp-*/)
+host=$baseline-$("${gmp[0]}config.guess" | cut -d- -f2-)
+(
+    cd gmp-*/
+    gmp_options=(--with-pic); if [[ $baseline == x86_64 ]]; then gmp_options+=(--enable-fat); fi
+    ./configure "${common[@]}" --build="$host" "${gmp_options[@]}"
+    make -j"$jobs" && make install
+)
+(cd mpfr-*/ && ./configure "${common[@]}" --with-gmp="$prefix" --with-pic && make -j"$jobs" && make install)
+(cd flint-*/ && ./configure "${common[@]}" --build="$host" --with-gmp="$prefix" --with-mpfr="$prefix" --without-blas && make -j"$jobs" && make install)
+export CPPFLAGS="-I$prefix/include" LDFLAGS="-L$prefix/lib" PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
+(cd cddlib-*/ && ./configure "${common[@]}" && make -j"$jobs" && make install)
+cd singular-*/
+./configure "${common[@]}" --with-gmp="$prefix" --with-flint=yes --without-ntl --without-readline --without-python --without-dbm \
+    --enable-p-procs-static --disable-p-procs-dynamic --enable-gfanlib \
+    --with-builtinmodules=gfanlib,syzextra,customstd,interval,subsets,loctriv,gitfan,freealgebra
+make -j"$jobs"
+make install
+runtime="$work/runtime"
+mkdir -p "$runtime/bin" "$runtime/share/singular" "$runtime/licenses"
+program=Singular
+if [[ $system == Windows-* ]]; then program=Singular.exe; fi
+install -m 755 "$prefix/bin/$program" "$runtime/bin/$program"
+cp -RL "$prefix/share/singular/LIB" "$runtime/share/singular/"
+cp -RL "$prefix/share/factory" "$runtime/share/"
+for package in "$work"/{singular,gmp,mpfr,flint,cddlib}-*/; do
+    name=$(basename "$package")
+    mkdir -p "$runtime/licenses/$name"
+    find "$package" -maxdepth 1 -type f \( -iname 'copying*' -o -iname 'license*' -o -name 'GPL[23]' -o -name AUTHORS \) -exec cp '{}' "$runtime/licenses/$name/" \;
+done
+strip "$runtime/bin/$program"
+if [[ $system == Windows-* ]]; then
+    while read -r checksum url; do
+        file=${url##*/}
+        if [[ ! -f $sources/$file ]]; then
+            curl --fail --location --silent --show-error --retry 3 "$url" -o "$work/$file"
+            echo "$checksum  $work/$file" | shasum -a 256 -c -
+            mv "$work/$file" "$sources/$file"
+        fi
+        echo "$checksum  $sources/$file" | shasum -a 256 -c -
+        if [[ $file == *-x86_64.tar.xz ]]; then
+            mkdir -p "$runtime/licenses/Cygwin"
+            tar -xOf "$sources/$file" usr/bin/cygwin1.dll > "$runtime/bin/cygwin1.dll"
+            for notice in COPYING CYGWIN_LICENSE; do
+                tar -xOf "$sources/$file" "usr/share/doc/Cygwin/$notice" > "$runtime/licenses/Cygwin/$notice"
+            done
+        fi
+    done < "$root/scripts/cygwin-runtime.txt"
+fi
+if [[ $system == MacOSX-* ]]; then codesign --force --sign - "$runtime/bin/$program"; fi
+cd "$runtime"
+tar -czf "$output/runtime.tar.gz.part" .
+mv "$output/runtime.tar.gz.part" "$output/runtime.tar.gz"

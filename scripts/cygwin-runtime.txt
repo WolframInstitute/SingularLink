@@ -1,0 +1,2 @@
+b5115799f46d4b10864aaff7a8a1b5e3e7b1bce03727c774f94d678c8dd69275 https://mirrors.dotsrc.org/cygwin/x86_64/release/cygwin/cygwin-3.6.12-1-x86_64.tar.xz
+a7568019f048f95a61243b0ab389357947851a33ec50d7f6e8d8542aaee00150 https://mirrors.dotsrc.org/cygwin/src/release/cygwin/cygwin-3.6.12-1-src.tar.xz
