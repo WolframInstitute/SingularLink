@@ -1,6 +1,9 @@
 WOLFRAMSCRIPT ?= wolframscript
 SYSTEM := $(shell python3 scripts/runtime.py host)
 RUNTIME := build/runtimes/$(SYSTEM)
+ifeq ($(SYSTEM),Windows-x86-64)
+WINDOWS_RUNTIME_INPUTS := scripts/cygwin-runtime.txt $(wildcard scripts/*-cygwin-*.patch)
+endif
 PROGRAM := $(abspath $(RUNTIME)/unpacked/bin/Singular)$(if $(filter Windows-x86-64,$(SYSTEM)),.exe,)
 WITH_RUNTIME = SINGULARLINK_EXECUTABLE="$${SINGULARLINK_EXECUTABLE:-$(PROGRAM)}"
 PLATFORMS ?= $(SYSTEM)
@@ -11,7 +14,7 @@ all: check test test-native test-singular build
 
 runtime: $(RUNTIME)/unpacked/.ready
 
-$(RUNTIME)/runtime.tar.gz: scripts/build-runtime.sh scripts/runtime.py scripts/runtime-sources.txt scripts/cygwin-runtime.txt scripts/singular-data-path.patch scripts/COPYING.RUNTIME $(if $(filter Windows-x86-64,$(SYSTEM)),scripts/gmp-cygwin-limbs.patch)
+$(RUNTIME)/runtime.tar.gz: scripts/build-runtime.sh scripts/runtime.py scripts/runtime-sources.txt scripts/singular-data-path.patch scripts/COPYING.RUNTIME $(WINDOWS_RUNTIME_INPUTS)
 	scripts/build-runtime.sh
 
 $(RUNTIME)/unpacked/.ready: $(RUNTIME)/runtime.tar.gz
