@@ -2,7 +2,7 @@ repository = DirectoryName[DirectoryName[$InputFileName]];
 paclet = FileNameJoin[{repository,"SingularLink"}];
 PacletDirectoryLoad[paclet];
 If[!TrueQ[Check[Needs["WolframInstitute`SingularLink`"];True,False]],Exit[1]];
-files = Join[{FileNameJoin[{paclet,"PacletInfo.wl"}]},FileNames["*.wl",FileNameJoin[{paclet,"Kernel"}],Infinity],FileNames["*.wlt",FileNameJoin[{paclet,"Tests"}],Infinity],FileNames["*.wls",FileNameJoin[{repository,"scripts"}]]];
+files = Join[{FileNameJoin[{paclet,"PacletInfo.wl"}]},FileNames["*.wl",FileNameJoin[{paclet,"Kernel"}],Infinity],FileNames["*.wlt",FileNameJoin[{paclet,"Tests"}],Infinity],FileNames[{"*.wl","*.wls"},FileNameJoin[{repository,"scripts"}]]];
 bad = Select[files,!TrueQ[SyntaxQ[ReadString[#]]]&];
 If[bad =!= {},Print["Wolfram syntax errors in ",bad]; Exit[1]];
 metadata = PacletObject[File[paclet]];

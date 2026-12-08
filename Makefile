@@ -1,7 +1,7 @@
 WOLFRAMSCRIPT ?= wolframscript
 
-.PHONY: all check test test-singular docs build check-archive
-all: check test test-singular build
+.PHONY: all deps check test test-singular test-native benchmark docs build check-archive
+all: check test test-native test-singular build
 	$(WOLFRAMSCRIPT) -file scripts/check-archive.wls
 
 check:
@@ -13,7 +13,16 @@ test:
 test-singular:
 	$(WOLFRAMSCRIPT) -file scripts/test.wls live
 
-docs:
+test-native:
+	python3 scripts/test-native.py --source SingularLink/Resources/bridge.sing
+
+benchmark:
+	$(WOLFRAMSCRIPT) -file scripts/benchmark.wls
+
+deps:
+	scripts/fetch-deps.sh
+
+docs: deps
 	$(WOLFRAMSCRIPT) -file scripts/docs.wls
 
 build: docs

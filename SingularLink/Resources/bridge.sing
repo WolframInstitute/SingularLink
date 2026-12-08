@@ -30,15 +30,22 @@ proc slinkFormat(def value, string mode, string path)
           write(":w " + path, kind + slinkNewline + format + slinkNewline);
           return(format == "handle");
         }
-        // bigintmat display syntax changed between Singular 4.2 and 4.4.
-        // Send the dimensions and exact entries independently of display.
+        // intvec preserves row-major order. bigintmat has no portable vector
+        // conversion, and its display syntax differs between Singular releases.
         int rowIndex, columnIndex;
         link outputFile = "ASCII:w " + path;
         write(outputFile, kind + slinkNewline + "matrix" + slinkNewline + string(nrows(value)) + "," + string(ncols(value)));
-        for (rowIndex=1; rowIndex<=nrows(value); rowIndex++)
+        if (kind == "intmat" && ncols(value) > 0)
         {
-          for (columnIndex=1; columnIndex<=ncols(value); columnIndex++)
-          { write(outputFile, string(value[rowIndex,columnIndex])); }
+          write(outputFile, string(intvec(value)));
+        }
+        else
+        {
+          for (rowIndex=1; rowIndex<=nrows(value); rowIndex++)
+          {
+            for (columnIndex=1; columnIndex<=ncols(value); columnIndex++)
+            { write(outputFile, string(value[rowIndex,columnIndex])); }
+          }
         }
         close(outputFile);
         return(0);
@@ -75,18 +82,15 @@ proc slinkRules(poly value, string path)
   { write(":w " + path, "poly" + slinkNewline + "unavailable" + slinkNewline); return(); }
   link destination = "ASCII:w " + path;
   write(destination, "poly" + slinkNewline + "rules" + slinkNewline + string(ground));
-  if (value != 0)
+  // Index terms in the polynomial's own order. coef() can reorder them in
+  // local and mixed orders, where the leading term can be a constant.
+  int termIndex;
+  int termCount = size(value);
+  poly term;
+  for (termIndex=1; termIndex<=termCount; termIndex++)
   {
-    int column;
-    poly variableProduct = 1;
-    for (column=1; column<=nvars(basering); column++) { variableProduct = variableProduct * var(column); }
-    matrix terms = coef(value, variableProduct);
-    for (column=1; column<=ncols(terms); column++)
-    {
-      number coefficient = leadcoef(terms[2,column]);
-      write(destination, string(leadexp(terms[1,column])) + ":" + string(coefficient));
-      kill coefficient;
-    }
+    term = value[termIndex];
+    write(destination, string(leadexp(term)) + ":" + string(leadcoef(term)));
   }
   close(destination);
 }

@@ -45,7 +45,9 @@ Raw source and library files are trusted programs. Pass Wolfram data as argument
 | --- | --- |
 | `make check test` | Source syntax, documented exports and the offline API contract |
 | `make test-singular` | Live interpreter, exact conversions, ring ownership and mathematical results |
+| `make test-native` | Real interpreter and bridge protocol without a Wolfram kernel |
+| `make benchmark` | Median and 95th-percentile latency of verified public API calls |
 | `make build` | Evaluated documentation and a local installable archive under `build/` |
 | `make check-archive` | Fresh-kernel installation and all packaged suites from the archive |
 
-Documentation builds use `WolframInstitute/PacletPage` and `Wolfram/Parser`. Set `SINGULARLINK_DOC_CONVERTER` to a local MarkdownToNotebook.wl checkout for an offline build. The kernel API and test suites are independent of the documentation tools. [Contributor guide](AGENTS.md) · [Manual checks](docs/manual-testing.md)
+Run `make deps` to fetch the pinned PacletPage, MarkdownToNotebook and Parser revisions. Subsequent builds reuse those checkouts. Set `SINGULARLINK_DOC_CONVERTER` to test another local converter. [Contributor guide](AGENTS.md) · [Manual checks](docs/manual-testing.md) · [CI, licensing and releases](docs/workflows.md)

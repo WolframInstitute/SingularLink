@@ -70,4 +70,6 @@ On December 8, 2026 the source suites ran with Wolfram 15.0 on Apple silicon. Th
 
 The archive was also exercised interactively. The two components printed as `x-1,y-1` and `x+1,y-1`. Intersection equality returned 1 for both the reduced and nonreduced examples. The same session returned 42 after a native error. For large integer powers in raw source, use `bigint(2)^160`. An ordinary `2^160` uses Singular's fixed-width integer arithmetic and emits an overflow warning.
 
-The final suite contains 20 offline checks and 113 live checks. All 133 ran again from the installed archive. The Linux interpreter passed the same 113 live cases. Windows has not been exercised.
+The consumer suite also compares 48 seeded polynomial products to Wolfram coefficient rules over the rationals and two prime fields. It checks the first term against Singular's own leading exponent in global and local orders. Wire tests cover LF and CRLF writers and data ending in carriage returns.
+
+Use `make benchmark` for startup, scalar round trips, a 100 KB string, sparse polynomials and dense integer matrices. Each timed sample checks its result. The CI log records the native version, kernel platform, sample count, median and 95th percentile. Hosted matrix jobs exercise the packaged bridge on each runner. [CI and release checks](workflows.md)

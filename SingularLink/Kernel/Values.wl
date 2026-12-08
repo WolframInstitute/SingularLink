@@ -14,10 +14,12 @@ exactRational[text_String] := Module[{parts},
 integerVector[text_String] := If[StringTrim[text] === "", {}, exactInteger /@ (StringTrim /@ StringSplit[text,",",All])]
 malformed[] := checked@transportFailure["SingularProtocolError", "Singular returned malformed typed data."]
 
-matrixData[text_String] := Module[{split, dimensions, entries},
-	split = StringSplit[text, Whitespace]; If[split === {}, malformed[]];
-	dimensions = integerVector[First[split]];
-	entries = exactInteger /@ Rest[split];
+matrixData[text_String] := Module[{lines, dimensions, entries, numbers, stream},
+	lines = StringSplit[text, "\n", 2]; If[lines === {}, malformed[]];
+	dimensions = integerVector[First[lines]];
+	numbers = StringTrim[StringReplace[If[Length[lines] == 2, Last[lines], ""], "," -> " "]];
+	If[!StringMatchQ[numbers, RegularExpression["(?:-?[0-9]+(?:\\s+-?[0-9]+)*)?"]], malformed[]];
+	entries = If[numbers === "", {}, WithCleanup[stream = StringToStream[numbers], ReadList[stream, Number], Close[stream]]];
 	If[!MatchQ[dimensions, {_Integer?NonNegative,_Integer?NonNegative}] || Times @@ dimensions =!= Length[entries], malformed[]];
 	If[Last[dimensions] === 0, ConstantArray[{},First[dimensions]], Partition[entries, Last[dimensions]]]
 ]

@@ -1,5 +1,9 @@
 /build/
+/.deps/
+/.mathpass
+/dist/
 /SingularLink/build/
+/SingularLink/ResourceDefinition.nb
 /SingularLink/Documentation/
 *.paclet
 .DS_Store

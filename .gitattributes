@@ -1,0 +1,5 @@
+*.sing text eol=lf
+*.wl text eol=lf
+*.wlt text eol=lf
+*.wls text eol=lf
+*.sh text eol=lf

@@ -1,6 +1,6 @@
 (* ::Package:: *)
 PackageScoped[{linkFailure, checked, rejecting, rejected, nativeQuote, rawExchange, readUTF8,
-	locateExecutable, validTimeQ, checkSource, bridgePath, checkOptions, finishProcess, transportFailure}];
+	locateExecutable, validTimeQ, checkSource, bridgePath, checkOptions, finishProcess, transportFailure, nativeFileName}];
 
 linkFailure[tag_String, message_String, extra_Association : <||>] :=
 	Failure[tag, Join[<|"MessageTemplate" -> message|>, extra]]
@@ -20,9 +20,13 @@ validTimeQ[seconds_] := seconds === Infinity ||
 
 checkSource[value_String] := If[StringContainsQ[value, FromCharacterCode[0]],
 	rejected["SingularInvalidString", "Singular source and strings cannot contain a null byte."]]
-nativeQuote[value_String] := (checkSource[value]; "\"" <> StringReplace[value, {"\\" -> "\\\\", "\"" -> "\\\""}] <> "\"")
+(* Singular treats a backslash at the physical end of a line as a continuation,
+   even inside a quoted string. Close the literal before that line break. *)
+nativeQuote[value_String] := (checkSource[value]; "\"" <> StringReplace[value, {
+	"\\\n" -> "\\\\\"+\"\n", "\\\r" -> "\\\\\"+\"\r", "\\" -> "\\\\", "\"" -> "\\\""}] <> "\"")
 
 bridgePath[] := PacletObject["WolframInstitute/SingularLink"]["AssetLocation", "SingularBridge"]
+nativeFileName[path_String] := If[$OperatingSystem === "Windows", StringReplace[path, "\\" -> "/"], path]
 
 locateExecutable[requested_] := Module[{override, directories, candidates, executable},
 	override = If[requested === Automatic, Environment["SINGULARLINK_EXECUTABLE"], requested];
@@ -63,7 +67,7 @@ rawExchange[record_Association, program_String, seconds_?validTimeQ, source_Stri
 	marker = "SLINK" <> StringDelete[CreateUUID[], "-"];
 	If[!TrueQ[writeSource[source,"execute(" <> nativeQuote[program <> "\n;\nslinkRequestDone=1;\n"] <> ");\n"]],
 		transportFailure["SingularTransportError", "The request file could not be written."],
-		command = "slinkRequestDone=0;\n<" <> nativeQuote[source] <> ";\nprint(\"" <> marker <> "\"+string(slinkRequestDone));";
+		command = "slinkRequestDone=0;\n<" <> nativeQuote[nativeFileName[source]] <> ";\nprint(\"" <> marker <> "\"+string(slinkRequestDone));";
 		streams = {ProcessConnection[process, "StandardOutput"], ProcessConnection[process, "StandardError"]};
 		endings = Flatten[Outer[StringJoin, {marker}, {"0", "1"}, {"\r\n", "\n"}]];
 		deadline = AbsoluteTime[] + seconds;

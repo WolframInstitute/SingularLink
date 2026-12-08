@@ -56,7 +56,7 @@ SingularCall[___] := invalidArguments[SingularCall]
 
 SingularLoadLibrary[session_SingularSession, file_String, opts : OptionsPattern[]] := rejecting[
 	checkOptions[SingularLoadLibrary,{opts}];
-	SingularExecute[session,"LIB " <> nativeQuote[file] <> ";",opts]]
+	SingularExecute[session,"LIB " <> nativeQuote[nativeFileName[file]] <> ";",opts]]
 SingularLoadLibrary[___] := invalidArguments[SingularLoadLibrary]
 
 indexQ[i_] := MatchQ[i, _Integer?Positive | {_Integer?Positive,_Integer?Positive}]

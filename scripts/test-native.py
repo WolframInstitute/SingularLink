@@ -1,0 +1,81 @@
+"""Exercise the installed Singular process and the bridge, from source or a paclet."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import zipfile
+
+
+def bridge_bytes(args):
+    if args.source:
+        return args.source.read_bytes()
+    with zipfile.ZipFile(args.archive) as archive:
+        matches = [name for name in archive.namelist()
+                   if name.split("/")[-2:] == ["Resources", "bridge.sing"]]
+        if len(matches) != 1:
+            raise ValueError(f"Expected exactly one bridge in the paclet, found {matches}")
+        return archive.read(matches[0])
+
+
+def literal(path):
+    return '"' + path.resolve().as_posix().replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def check(executable, bridge, directory):
+    source = directory / "bridge with spaces.sing"
+    source.write_bytes(bridge)
+    # Use the same input-file and stdout completion mechanism as the kernel.
+    commands = ["option(noloadLib);", "option(noprompt);", f"execute(read({literal(source)}));",
+                'print("Native version " + string(system("version")));',
+                'ring r=0,(x,y),ds;', 'poly p=x^2+2*y+1;', 'intmat m[2][3]=1,-2,3,0,5,6;']
+    expected = {
+        "text": b"string\ntext\nleading\ntrailing\n",
+        "integer": b"bigint\ninteger\n1267650600228229401496703205376",
+        "matrix": b"intmat\nmatrix\n2,3\n1,-2,3,0,5,6",
+        "rational": b"number\nrational\n-3/7",
+        "order": b"poly\nrules\n0\n0,0:1\n0,1:2\n2,0:1",
+        "empty": b"poly\nrules\n0",
+        "decomposition": b"int\ninteger\n2",
+        "field": b"poly\nrules\n7\n1,0:-1\n0,0:1",
+    }
+    path = lambda key: literal(directory / (key + ".reply"))
+    commands += [
+        f'slinkFormat("leading"+slinkNewline+"trailing"+slinkNewline,"Copy",{path("text")});',
+        f'slinkFormat(bigint(2)^100,"Copy",{path("integer")});',
+        f'slinkFormat(m,"Copy",{path("matrix")});',
+        f'slinkFormat(number(-3)/7,"Copy",{path("rational")});',
+        f'slinkRules(p,{path("order")});', f'slinkRules(0,{path("empty")});',
+        'ring q=0,(x,y),dp;', 'LIB "primdec.lib";', 'ideal i=y-x^2,y-1;',
+        'list components=primdecGTZ(i);', 'ideal j=intersect(components[1][1],components[2][1]);',
+        'if(size(reduce(i,std(j))) || size(reduce(j,std(i)))){ERROR("incorrect intersection");}',
+        f'slinkFormat(size(components),"Copy",{path("decomposition")});',
+        'ring f=7,(x,y),dp;', f'slinkRules(1-x,{path("field")});',
+    ]
+    request = directory / "native request.sing"
+    request.write_bytes(("\n".join(commands) + '\nprint("SINGULARLINK FINISHED");\n').encode())
+    run = subprocess.run([executable, "-t", "--no-rc"], cwd=directory,
+                         input=(f'<{literal(request)};\nquit;\n').encode(),
+                         capture_output=True, timeout=90)
+    stdout = run.stdout.decode("utf-8", "replace")
+    stderr = run.stderr.decode("utf-8", "replace")
+    if run.returncode or "SINGULARLINK FINISHED" not in stdout or any(
+            line.lstrip().startswith("?") for line in (stdout + "\n" + stderr).splitlines()):
+        raise RuntimeError(f"Singular exited with {run.returncode}\n{stdout}\n{stderr}")
+    for name, content in expected.items():
+        reply = (directory / (name + ".reply")).read_bytes().replace(b"\r\n", b"\n")
+        if reply != content + b"\n":
+            raise ValueError(f"{name}: expected {content!r} plus newline, got {reply!r}")
+    version = next(line for line in stdout.splitlines() if line.startswith("Native version "))
+    print(f"{version}; {len(expected)} bridge replies and ideal reconstruction passed")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--archive", type=Path)
+    group.add_argument("--source", type=Path)
+    parser.add_argument("--executable", default=os.environ.get("SINGULARLINK_EXECUTABLE") or "Singular")
+    arguments = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="SingularLink QA ") as tmp:
+        check(arguments.executable, bridge_bytes(arguments), Path(tmp))

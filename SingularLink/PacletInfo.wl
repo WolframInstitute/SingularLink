@@ -10,6 +10,7 @@ PacletObject[<|
 		{"Kernel", "Root" -> "Kernel", "Context" -> {{"WolframInstitute`SingularLink`", "SingularLink.wl"}}},
 		{"Resource", "Root" -> "Resources", "Resources" -> {{"SingularBridge", "bridge.sing"}, {"License", "LICENSE"}, {"Notice", "NOTICE.txt"}}},
 		{"Documentation", "Root" -> "Documentation", "Language" -> "English"},
-		{"Test", "Root" -> "Tests", "Method" -> "Experimental-v1"}
+		{"Test", "Root" -> "Tests", "Method" -> "Experimental-v1"},
+		{"Test", "Root" -> "Tests/Integration", "Method" -> "Experimental-v1"}
 	}
 |>]

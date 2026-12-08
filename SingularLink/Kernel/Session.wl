@@ -32,7 +32,7 @@ sessionStatus[id_String] := Module[{record = sessionRecord[id], status},
 ]
 
 StartSingularSession[opts : OptionsPattern[]] := rejecting@Module[
-	{executable, seconds, directory, process, id, session, keep = False, version, bridge},
+	{executable, seconds, directory, process, id, session, keep = False, greeting, bridge},
 	checkOptions[StartSingularSession, {opts}];
 	seconds = OptionValue[TimeConstraint];
 	If[!validTimeQ[seconds], rejected["SingularInvalidOption", "TimeConstraint must be a positive number of seconds or Infinity."]];
@@ -49,11 +49,12 @@ StartSingularSession[opts : OptionsPattern[]] := rejecting@Module[
 		$sessions[id] = <|"Process" -> process, "Directory" -> directory, "Status" -> "Ready", "Objects" -> <||>,
 			"Executable" -> executable, "TimeConstraint" -> seconds|>;
 		Quiet@Check[WriteLine[process, "option(noloadLib); option(noprompt); int slinkRequestDone; int slinkRetain;"], rejected["SingularStartFailed", "The interpreter did not start."]];
-		version = checked@runRequest[session,
-			Function[path, "execute(read(" <> nativeQuote[bridge] <> "));\nwrite(\":w \"+" <> nativeQuote[path] <> ",string(system(\"version\")));"],
-			seconds, "Discard", Function[wire, If[StringMatchQ[wire, DigitCharacter..], FromDigits[wire],
-				transportFailure["SingularProtocolError", "The executable did not report a Singular version."]]]];
-		setRecord[id, "Version", version];
+		greeting = checked@runRequest[session,
+			Function[path, "execute(read(" <> nativeQuote[nativeFileName[bridge]] <> "));\nwrite(\":w \"+" <> nativeQuote[path] <>
+				",\"SingularLink\"+slinkNewline+string(system(\"version\")));"],
+			seconds, "Discard", readGreeting];
+		setRecord[id, "Version", greeting["Version"]];
+		setRecord[id, "WireFormat", greeting["WireFormat"]];
 		keep = True;
 		session,
 		If[!keep,
@@ -81,10 +82,18 @@ presentResult[value_, logs_Association, output_String] := Switch[output,
 	"Print", Scan[If[# =!= "", WriteString[$Output, #]] &, Values[logs]]; value,
 	"Discard", value]
 
-parseWire[path_String] := Module[{text = readUTF8[path], newline = If[$OperatingSystem === "Windows", "\r\n", "\n"]},
-	If[!StringQ[text] || !StringEndsQ[text, newline],
-		transportFailure["SingularProtocolError", "The native result is missing or incomplete."],
-		StringDrop[text, -StringLength[newline]]]
+readGreeting[text_String] := First[StringCases[text,
+	StartOfString ~~ "SingularLink" ~~ inner : ("\r\n" | "\n") ~~ v : DigitCharacter.. ~~ outer : ("\r\n" | "\n") ~~ EndOfString :>
+		<|"Version" -> FromDigits[v], "WireFormat" -> {inner, outer}|>],
+	transportFailure["SingularProtocolError", "The executable did not report a valid Singular version."]]
+
+parseWire[path_String, format_] := Module[{text = readUTF8[path], payload},
+	If[!StringQ[text], Return[transportFailure["SingularProtocolError", "The native result is unreadable."]]];
+	If[format === None, Return[text]];
+	If[!StringEndsQ[text, Last[format]],
+		Return[transportFailure["SingularProtocolError", "The native result is incomplete."]]];
+	payload = StringDrop[text, -StringLength[Last[format]]];
+	If[First[format] === "\r\n", StringReplace[payload, "\r\n" -> "\n"], payload]
 ]
 
 runRequest[session_SingularSession, build_Function, time_, output_, decoder_] := rejecting@Module[
@@ -98,13 +107,13 @@ runRequest[session_SingularSession, build_Function, time_, output_, decoder_] :=
 		rejected["SingularInvalidOption", "Check TimeConstraint and the output option."]];
 	source = FileNameJoin[{record["Directory"], CreateUUID[] <> ".sing"}];
 	path = source <> ".reply";
-	program = build[path];
+	program = build[nativeFileName[path]];
 	WithCleanup[
 		setRecord[id, "Status", "Busy"];
 		result = CheckAbort[
 			rejecting[
 				logs = checked@rawExchange[record, program, seconds, source];
-				presentResult[If[decoder === None, Null, checked@decoder[checked@parseWire[path]]], logs, output]
+				presentResult[If[decoder === None, Null, checked@decoder[checked@parseWire[path, Lookup[record, "WireFormat", None]]]], logs, output]
 			],
 			stopSession[id, "Stopped"]; Abort[]
 		];

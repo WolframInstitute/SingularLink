@@ -6,8 +6,11 @@ base = Environment["SINGULARLINK_CHECK_BASE"];
    verify its actual base before allowing the installation. *)
 If[!StringQ[base] || base === "",
 	base = CreateDirectory[];
+	entitlement = Environment["WOLFRAMSCRIPT_ENTITLEMENTID"];
+	license = If[StringQ[entitlement] && StringLength[entitlement] > 0,
+		{"-pwfile","!cloudlm.wolfram.com","-entitlement",entitlement}, {}];
 	result = WithCleanup[
-		RunProcess[{First[$CommandLine],"-noinit","-noprompt","-pacletbase",base,"-script",script},
+		RunProcess[Join[{First[$CommandLine],"-noinit","-noprompt"},license,{"-pacletbase",base,"-script",script}],
 			ProcessEnvironment -> Append[Association[GetEnvironment[]],"SINGULARLINK_CHECK_BASE" -> base]],
 		DeleteDirectory[base,DeleteContents->True]];
 	WriteString[$Output,result["StandardOutput"] <> result["StandardError"]];
@@ -29,6 +32,9 @@ sources = FileNames["*.md",FileNameJoin[{repository,"docs","en"}],Infinity];
 If[!StringQ[kernelFile] || !StringStartsQ[ExpandFileName[kernelFile],installed["Location"] <> $PathnameSeparator] ||
 	Sort[FileBaseName /@ pages] =!= Sort[FileBaseName /@ sources],Print["Archive content check failed."]; Exit[1]];
 suites = Sort@FileNames["*.wlt",FileNameJoin[{installed["Location"],"Tests"}],Infinity];
+testFiles[dir_] := FileNameDrop[#, FileNameDepth[dir]]& /@ Sort@FileNames["*.wlt",dir,Infinity];
+If[testFiles[FileNameJoin[{repository,"SingularLink","Tests"}]] =!= testFiles[FileNameJoin[{installed["Location"],"Tests"}]],
+	Print["The installed archive is missing test files from the source tree."]; Exit[1]];
 reports = TestReport[#,ProgressReporting->False]& /@ suites;
 If[suites === {} || !AllTrue[reports,MatchQ[#,_TestReportObject] && #["TestsSucceededCount"]>0 && #["TestsFailedCount"]===0&],
 	Scan[Function[report,Scan[If[#["Outcome"] =!= "Success",Print[#["TestID"]," ",ToString[#["ActualOutput"],InputForm]]]&,Values[report["TestResults"]]]],reports]; Exit[1]];

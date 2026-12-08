@@ -1,0 +1,136 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: singularlink-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify release commit and CI artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      run: ${{ steps.ci.outputs.run }}
+      machine: ${{ steps.machine.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF_TYPE" == tag ]]
+          run=$(scripts/find-ci-run.sh "$(git rev-parse HEAD)")
+          gh run watch "$run" --exit-status --interval 15
+          test "$(gh run view "$run" --json conclusion --jq .conclusion)" = success
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SingularLink-verified
+          path: build/release
+          run-id: ${{ steps.ci.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Check the exact commit, version and checksums
+        run: |
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then args+=(--tag "$GITHUB_REF_NAME"); fi
+          python3 scripts/release-artifact.py verify build/release "${args[@]}"
+      - id: machine
+        env:
+          WOLFRAM_MATHPASS_B64: ${{ secrets.WOLFRAM_MATHPASS_B64 }}
+        run: |
+          name=$(scripts/license-machine-name.sh)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+  resource:
+    name: Restore PacletPage build and verify its release
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: wolframresearch/wolframengine:15.0@sha256:3ac08d6aaa33e6dccdda38d14cf8a7e5c22cc84d037a1a7562900914a487ef65
+      options: --user root --init --hostname ${{ needs.verify.outputs.machine }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+      WOLFRAMSCRIPT_ENTITLEMENTID: ${{ secrets.WOLFRAM_MATHPASS_B64 == '' && secrets.WOLFRAMSCRIPT_ENTITLEMENTID || '' }}
+    steps:
+      - run: |
+          apt-get -qq update
+          apt-get install -y --no-install-recommends git ca-certificates make python3 singular-ui singular-data singular-modules
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/wolfram-license
+        with:
+          mathpass: ${{ secrets.WOLFRAM_MATHPASS_B64 }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SingularLink-verified
+          path: build/release
+          run-id: ${{ needs.verify.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Reopen the build and exercise the restored paclet
+        run: |
+          python3 scripts/release-artifact.py verify build/release
+          tar -xzf build/release/pacletpage-build.tar.gz -C SingularLink
+          cp build/release/*.paclet build/
+          make deps
+          wolframscript -file scripts/pack.wls restore
+          make check-archive
+      - name: Publish resource and verify the documentation site
+        if: github.ref_type == 'tag'
+        env:
+          WOLFRAM_CLOUD_USER: ${{ secrets.WOLFRAM_CLOUD_USER }}
+          WOLFRAM_CLOUD_PASSWORD: ${{ secrets.WOLFRAM_CLOUD_PASSWORD }}
+        run: wolframscript -file scripts/publish.wls
+
+  github-release:
+    name: Publish the verified GitHub assets
+    needs: [verify, resource]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SingularLink-verified
+          path: dist
+          run-id: ${{ needs.verify.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Publish or resume an identical release
+        working-directory: dist
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum --check SHA256SUMS
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "$TAG" --generate-notes --verify-tag
+          fi
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for asset in *.paclet pacletpage-build.tar.gz build.json SHA256SUMS; do
+            if grep -Fxq "$asset" <<< "$assets"; then
+              gh release download "$TAG" --pattern "$asset" --dir "$RUNNER_TEMP/existing" --clobber
+              cmp "$asset" "$RUNNER_TEMP/existing/$asset"
+            else
+              gh release upload "$TAG" "$asset"
+            fi
+          done
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release edit "$TAG" --draft=false
+          fi

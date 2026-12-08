@@ -8,8 +8,8 @@ measure[label_, repetitions_, body_, expected_] := Module[{samples, result, want
 	If[body =!= want, Print["Incorrect warm-up result for ", label]; Exit[1]];
 	samples = Table[With[{elapsed = AbsoluteTiming[result = body;][[1]]},
 		If[result =!= want, Print["Incorrect result for ", label]; Exit[1]]; 1000 elapsed], repetitions];
-	Print[label, "  n=", repetitions, "  median=", NumberForm[N@Median[samples], {8, 2}],
-		" ms  p95=", NumberForm[N@Quantile[samples, .95], {8, 2}], " ms"];
+	Print[label, "  n=", repetitions, "  median=", ToString[Round[N@Median[samples], .01]],
+		" ms  p95=", ToString[Round[N@Quantile[samples, .95], .01]], " ms"];
 ];
 s = StartSingularSession[];
 If[FailureQ[s], Print[s]; Exit[1]];
