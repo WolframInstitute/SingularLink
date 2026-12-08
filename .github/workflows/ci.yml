@@ -10,6 +10,10 @@ on:
         description: Failed CI run on this branch whose four Unix runtimes should be reused
         type: string
         required: false
+      windows_build_from:
+        description: Optional failed run on this branch with a compiled Windows archive to test
+        type: string
+        required: false
 
 permissions:
   actions: read
@@ -24,6 +28,7 @@ jobs:
     uses: ./.github/workflows/runtime.yml
     with:
       retry_windows_from: ${{ inputs.retry_windows_from || '' }}
+      windows_build_from: ${{ inputs.windows_build_from || '' }}
 
   source:
     name: Check workflows and scripts
@@ -44,7 +49,7 @@ jobs:
           python3 scripts/test-release.py
 
   prepare:
-    name: ${{ inputs.retry_windows_from && 'Restore verified macOS and Linux runtimes for packaging' || 'Select Wolfram CI license' }}
+    name: Select Wolfram CI license
     if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     outputs:
@@ -52,35 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: ${{ inputs.retry_windows_from && '0' || '1' }}
           persist-credentials: false
-      - if: inputs.retry_windows_from
-        name: Verify the previous run and its build inputs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PREVIOUS_RUN: ${{ inputs.retry_windows_from }}
-        run: |
-          [[ $GITHUB_REF == refs/heads/* && $GITHUB_REF != refs/heads/main && $PREVIOUS_RUN =~ ^[0-9]+$ ]]
-          previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS_RUN")
-          base=$(jq -er --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
-            select(.head_repository.full_name == $repo and .head_branch == $branch and
-              .path == ".github/workflows/ci.yml" and .conclusion == "failure") | .head_sha' <<< "$previous")
-          git merge-base --is-ancestor "$base" HEAD
-          git diff --exit-code "$base" HEAD -- scripts/runtime.py scripts/runtime-sources.txt scripts/singular-data-path.patch \
-            scripts/COPYING.RUNTIME scripts/test-native.py SingularLink/Resources/bridge.sing
-          # Compare the exact recipe outside the Windows compiler and DLL packaging blocks.
-          unix_recipe() {
-            awk '/^    Windows-\*\)/ { arm = 1 }
-                 /^if \[\[ \$system == Windows-\* \]\]; then$/ { dlls = 1 }
-                 !arm && !dlls { print }
-                 /;;$/ { arm = 0 }
-                 /^fi$/ { dlls = 0 }'
-          }
-          diff <(git show "$base:scripts/build-runtime.sh" | unix_recipe) <(unix_recipe < scripts/build-runtime.sh)
-          expected=$(python3 scripts/runtime.py systems | tr ' ' '\n' | grep -v '^Windows-' | sort)
-          passed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS_RUN/jobs" \
-            --jq '.jobs[] | select(.conclusion == "success") | .name | select(startswith("runtimes / Linux-") or startswith("runtimes / MacOSX-")) | ltrimstr("runtimes / ")' | sort)
-          [[ $passed == "$expected" ]]
       - id: machine
         env:
           WOLFRAM_MATHPASS_B64: ${{ secrets.WOLFRAM_MATHPASS_B64 }}
