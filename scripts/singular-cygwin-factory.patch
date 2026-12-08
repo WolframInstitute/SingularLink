@@ -1,0 +1,22 @@
+--- a/factory/cfModGcd.cc
++++ b/factory/cfModGcd.cc
+@@ -31,4 +31,5 @@
+ #include "canonicalform.h"
+ #include "cfGcdUtil.h"
++#include "gfops.h"
+ #include "cf_map.h"
+ #include "cf_util.h"
+--- a/factory/cfUnivarGcd.cc
++++ b/factory/cfUnivarGcd.cc
+@@ -7,3 +7,4 @@
+ #include "cf_primes.h"
+ #include "cfGcdUtil.h"
++#include "cf_factory.h"
+ #include "cfUnivarGcd.h"
+--- a/factory/facMul.cc
++++ b/factory/facMul.cc
+@@ -27,3 +27,4 @@
+ #include "canonicalform.h"
++#include "cf_factory.h"
+ #include "facMul.h"
+ #include "cf_util.h"

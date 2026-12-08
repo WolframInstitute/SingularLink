@@ -68,8 +68,11 @@ jobs:
           git merge-base --is-ancestor "$base" HEAD
           git diff --exit-code "$base" HEAD -- scripts/runtime.py scripts/runtime-sources.txt scripts/singular-data-path.patch \
             scripts/COPYING.RUNTIME scripts/test-native.py SingularLink/Resources/bridge.sing
-          # A Windows compiler command cannot affect either Unix build.
-          git diff --exit-code --ignore-matching-lines='^    Windows-\*) export ' "$base" HEAD -- scripts/build-runtime.sh
+          # Compare the exact recipe outside the Windows-specific case arm.
+          unix_recipe() {
+            awk '/^    Windows-\*\)/ { windows = 1 } !windows { print } /;;$/ { windows = 0 }'
+          }
+          diff <(git show "$base:scripts/build-runtime.sh" | unix_recipe) <(unix_recipe < scripts/build-runtime.sh)
           expected=$(python3 scripts/runtime.py systems | tr ' ' '\n' | grep -v '^Windows-' | sort)
           passed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS_RUN/jobs" \
             --jq '.jobs[] | select(.conclusion == "success") | .name | select(startswith("runtimes / Linux-") or startswith("runtimes / MacOSX-")) | ltrimstr("runtimes / ")' | sort)
