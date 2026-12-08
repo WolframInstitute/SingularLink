@@ -11,7 +11,7 @@ on:
         type: string
         required: false
       windows_build_from:
-        description: Optional failed run on this branch with a compiled Windows archive to test
+        description: Optional failed run on this branch containing the Windows runtime
         type: string
         required: false
 
@@ -95,7 +95,16 @@ jobs:
           path: build/incoming
           run-id: ${{ inputs.retry_windows_from }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: inputs.retry_windows_from
+        name: Restore the tested Windows runtime
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: runtime-Windows-x86-64
+          path: build/incoming/runtime-Windows-x86-64
+          run-id: ${{ needs.runtimes.outputs.verified_windows_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - if: ${{ !inputs.retry_windows_from }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: runtime-*
           path: build/incoming

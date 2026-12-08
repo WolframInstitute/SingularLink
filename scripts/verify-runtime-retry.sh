@@ -44,4 +44,19 @@ if [[ -n $windows_run ]]; then
     verify_fetch_recipe "$windows_revision"
     git diff --exit-code "$windows_revision" HEAD -- scripts/build-runtime.sh \
         scripts/runtime-sources.txt scripts/cygwin-runtime.txt scripts/COPYING.RUNTIME 'scripts/*.patch'
+    status=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$windows_run/jobs" \
+        --jq '.jobs[] | select(.name == "runtimes / Windows-x86-64") | .conclusion')
+    case "$status" in
+        failure) echo 'windows_archive=windows-build-diagnostics' >> "$GITHUB_OUTPUT" ;;
+        success)
+            echo 'windows_archive=runtime-Windows-x86-64' >> "$GITHUB_OUTPUT"
+            # Reuse the passing job only when the staged files and the test match.
+            smoke='/^      - name: Run a calculation with the relocated interpreter/,/^      - /p'
+            if git diff --quiet "$windows_revision" HEAD -- scripts/runtime.py scripts/test-native.py SingularLink/Resources/bridge.sing &&
+                diff -q <(git show "$windows_revision:.github/workflows/runtime.yml" | sed -n "$smoke") \
+                    <(sed -n "$smoke" .github/workflows/runtime.yml) > /dev/null; then
+                echo "verified_windows_run=$windows_run" >> "$GITHUB_OUTPUT"
+            fi ;;
+        *) echo "Run $windows_run has no completed Windows build to restore." >&2; exit 1 ;;
+    esac
 fi

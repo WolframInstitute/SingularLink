@@ -9,6 +9,10 @@ on:
       windows_build_from:
         type: string
         default: ''
+    outputs:
+      verified_windows_run:
+        description: The run containing an already tested Windows runtime
+        value: ${{ jobs.sources.outputs.verified_windows_run }}
   workflow_dispatch:
 
 permissions:
@@ -21,6 +25,8 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.runners.outputs.matrix }}
+      verified_windows_run: ${{ steps.previous.outputs.verified_windows_run }}
+      windows_archive: ${{ steps.previous.outputs.windows_archive }}
     steps:
       - id: runners
         env:
@@ -38,7 +44,8 @@ jobs:
         with:
           fetch-depth: ${{ (inputs.retry_windows_from || inputs.windows_build_from) && '0' || '1' }}
           persist-credentials: false
-      - if: inputs.retry_windows_from || inputs.windows_build_from
+      - id: previous
+        if: inputs.retry_windows_from || inputs.windows_build_from
         name: Verify the source and origin of the reused runtimes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,6 +66,7 @@ jobs:
 
   build:
     needs: sources
+    if: ${{ !needs.sources.outputs.verified_windows_run }}
     name: ${{ matrix.system }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -79,8 +87,8 @@ jobs:
         name: Restore the compiled Windows interpreter
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: windows-build-diagnostics
-          path: build
+          name: ${{ needs.sources.outputs.windows_archive }}
+          path: ${{ needs.sources.outputs.windows_archive == 'runtime-Windows-x86-64' && 'build/runtimes/Windows-x86-64' || 'build' }}
           run-id: ${{ inputs.windows_build_from }}
           github-token: ${{ github.token }}
       - id: sources
