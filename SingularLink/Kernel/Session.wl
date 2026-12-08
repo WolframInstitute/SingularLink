@@ -49,8 +49,9 @@ StartSingularSession[opts : OptionsPattern[]] := rejecting@Module[
 		$sessions[id] = <|"Process" -> process, "Directory" -> directory, "Status" -> "Ready", "Objects" -> <||>,
 			"Executable" -> executable, "TimeConstraint" -> seconds|>;
 		Quiet@Check[WriteLine[process, "option(noloadLib); option(noprompt); int slinkRequestDone; int slinkRetain;"], rejected["SingularStartFailed", "The interpreter did not start."]];
+		(* An explicit link type keeps Windows drive letters and Unix paths containing colons literal. *)
 		greeting = checked@runRequest[session,
-			Function[path, "execute(read(" <> nativeQuote[nativeFileName[bridge]] <> "));\nwrite(\":w \"+" <> nativeQuote[path] <>
+			Function[path, "execute(read(" <> nativeQuote["ASCII:r " <> nativeFileName[bridge]] <> "));\nwrite(\":w \"+" <> nativeQuote[path] <>
 				",\"SingularLink\"+slinkNewline+string(system(\"version\")));"],
 			seconds, "Discard", readGreeting];
 		setRecord[id, "Version", greeting["Version"]];

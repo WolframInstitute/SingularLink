@@ -26,7 +26,7 @@ def check(executable, bridge, directory):
     source = directory / "bridge with spaces.sing"
     source.write_bytes(bridge)
     # Use the same input-file and stdout completion mechanism as the kernel.
-    commands = ["option(noloadLib);", "option(noprompt);", f"execute(read({literal(source)}));",
+    commands = ["option(noloadLib);", "option(noprompt);", f'execute(read("ASCII:r " + {literal(source)}));',
                 'print("Native version " + string(system("version")));',
                 'ring r=0,(x,y),ds;', 'poly p=x^2+2*y+1;', 'intmat m[2][3]=1,-2,3,0,5,6;']
     expected = {
@@ -77,5 +77,7 @@ if __name__ == "__main__":
     group.add_argument("--source", type=Path)
     parser.add_argument("--executable", default=os.environ.get("SINGULARLINK_EXECUTABLE") or "Singular")
     arguments = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="SingularLink QA ") as tmp:
+    # On Windows the absolute drive path already contains a colon.
+    prefix = "SingularLink QA " if os.name == "nt" else "SingularLink: QA "
+    with tempfile.TemporaryDirectory(prefix=prefix) as tmp:
         check(arguments.executable, bridge_bytes(arguments), Path(tmp))
