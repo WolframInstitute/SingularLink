@@ -78,6 +78,11 @@ def member(name):
     return path
 
 
+# Keep temporary files and POSIX semaphores writable on shared installations.
+WINDOWS_FSTAB = (b'none /tmp usertemp binary,posix=0 0 0\n'
+                 b'none /dev/shm usertemp binary,posix=0 0 0\n')
+
+
 def installed_path(system, name):
     path = member(name)
     # Cygwin mounts the DLL's bin directory at /usr/bin. Singular looks for
@@ -104,6 +109,10 @@ def extract(system, destination):
             with archive.extractfile(item) as source, path.open('xb') as out:
                 shutil.copyfileobj(source, out)
             path.chmod(item.mode & 0o755)
+    if system.startswith('Windows'):
+        config = destination / 'etc/fstab'
+        config.parent.mkdir(exist_ok=True)
+        config.write_bytes(WINDOWS_FSTAB)
     check_layout(destination, system)
 
 
@@ -130,8 +139,12 @@ def check_layout(root, system):
     for item in ['singular-*/COPYING', 'singular-*/GPL2', 'singular-*/GPL3', 'gmp-*/COPYING*', 'mpfr-*/COPYING*', 'flint-*/COPYING*', 'cddlib-*/COPYING*']:
         if not any((root / 'licenses').glob(item)):
             raise ValueError(f'Missing runtime license: {item}')
-    if system.startswith('Windows') and not all((root / x).is_file() for x in ('bin/cygwin1.dll', 'licenses/Cygwin/CYGWIN_LICENSE')):
-        raise ValueError('Missing Cygwin runtime or license')
+    if system.startswith('Windows'):
+        needed = ('bin/cygwin1.dll', 'bin/cygintl-8.dll', 'bin/cygiconv-2.dll', 'licenses/Cygwin/CYGWIN_LICENSE')
+        if not all((root / name).is_file() for name in needed):
+            raise ValueError('Missing Cygwin runtime or license')
+        if (root / 'etc/fstab').read_bytes() != WINDOWS_FSTAB:
+            raise ValueError('Missing Cygwin temporary directory mounts')
     if system.startswith(('Linux', 'Windows')):
         for notice in ('COPYING3', 'COPYING.RUNTIME'):
             if not (root / 'licenses/GCC' / notice).is_file():
@@ -154,6 +167,8 @@ def verify_archive(system, path):
             with original.extractfile(item) as source, archive.open(packed.pop(name)) as dest:
                 if sha256(source) != sha256(dest):
                     raise ValueError(f'Packaged runtime differs: {name}')
+        if system.startswith('Windows') and archive.read(packed.pop('etc/fstab')) != WINDOWS_FSTAB:
+            raise ValueError('Packaged Cygwin mount table differs')
         if packed:
             raise ValueError(f'Unexpected packaged files: {list(packed)}')
 
