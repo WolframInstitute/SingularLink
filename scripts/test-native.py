@@ -38,6 +38,8 @@ def check(executable, bridge, directory):
         "empty": b"poly\nrules\n0",
         "decomposition": b"int\ninteger\n2",
         "field": b"poly\nrules\n7\n1,0:-1\n0,0:1",
+        "extension": b"number\nunavailable\n",
+        "integerRing": b"poly\nunavailable\n",
     }
     path = lambda key: literal(directory / (key + ".reply"))
     commands += [
@@ -51,6 +53,8 @@ def check(executable, bridge, directory):
         'if(size(reduce(i,std(j))) || size(reduce(j,std(i)))){ERROR("incorrect intersection");}',
         f'slinkFormat(size(components),"Copy",{path("decomposition")});',
         'ring f=7,(x,y),dp;', f'slinkRules(1-x,{path("field")});',
+        'ring k=(0,a),u,dp; minpoly=a^2+1;', f'slinkFormat(number(a),"Copy",{path("extension")});',
+        'ring z=integer,u,dp;', f'slinkRules(u,{path("integerRing")});',
     ]
     request = directory / "native request.sing"
     request.write_bytes(("\n".join(commands) + '\nprint("SINGULARLINK FINISHED");\n').encode())

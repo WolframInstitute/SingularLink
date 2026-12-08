@@ -3,6 +3,15 @@
 string slinkNewline = "
 ";
 
+// In a ringlist, only QQ and prime fields have an integer field descriptor.
+// charstr is display text and has changed between interpreter releases.
+proc slinkGroundCharacteristic()
+{
+  def ground = ringlist(basering)[1];
+  if (typeof(ground) == "int") { return(ground); }
+  return(-1);
+}
+
 proc slinkFormat(def value, string mode, string path)
 {
   string kind = typeof(value);
@@ -52,7 +61,7 @@ proc slinkFormat(def value, string mode, string path)
       }
       if (kind == "number")
       {
-        if (charstr(basering) == "QQ") { format = "rational"; data = string(value); }
+        if (slinkGroundCharacteristic() == 0) { format = "rational"; data = string(value); }
       }
       if (mode == "Copy" && format == "handle") { format = "unavailable"; }
     }
@@ -76,9 +85,8 @@ proc slinkRelease(def ownerRing, string valueName, string markerName)
 
 proc slinkRules(poly value, string path)
 {
-  int ground = char(basering);
-  string domain = charstr(basering);
-  if (domain != "QQ" && domain != "ZZ/" + string(ground))
+  int ground = slinkGroundCharacteristic();
+  if (ground < 0)
   { write(":w " + path, "poly" + slinkNewline + "unavailable" + slinkNewline); return(); }
   link destination = "ASCII:w " + path;
   write(destination, "poly" + slinkNewline + "rules" + slinkNewline + string(ground));

@@ -4,8 +4,8 @@ VerificationTest[
 	ringQ["Type"],
 	"ring", TestID -> "rational-ring"]
 VerificationTest[
-	SingularEvaluate[session,"charstr(basering)"],
-	"QQ", TestID -> "rational-domain"]
+	SingularEvaluate[session,"ringlist(basering)[1]"],
+	0, TestID -> "rational-domain"]
 VerificationTest[
 	SingularCall[session,"number",-7/9],
 	-7/9, TestID -> "exact-rational"]
@@ -52,14 +52,14 @@ VerificationTest[
 	With[{value=SingularEvaluate[session,"number(-1)"]},{value["Type"],Normal[value][[1]],value["String"]}],
 	{"number","SingularConversionUnavailable","-1"}, TestID -> "prime-field-handle"]
 VerificationTest[
-	{SingularSetRing[polyQ],SingularEvaluate[session,"charstr(basering)"]},
-	{Null,"QQ"}, TestID -> "reactivate-owner"]
+	{SingularSetRing[polyQ],SingularEvaluate[session,"char(basering)"]},
+	{Null,0}, TestID -> "reactivate-owner"]
 VerificationTest[
-	{DeleteObject[polyF],SingularEvaluate[session,"charstr(basering)"]},
-	{Null,"QQ"}, TestID -> "release-inactive"]
+	{DeleteObject[polyF],SingularEvaluate[session,"char(basering)"]},
+	{Null,0}, TestID -> "release-inactive"]
 VerificationTest[
-	{SingularSetRing[ringF],SingularEvaluate[session,"charstr(basering)"]},
-	{Null,"ZZ/7"}, TestID -> "activate-ring"]
+	{SingularSetRing[ringF],SingularEvaluate[session,"char(basering)"]},
+	{Null,7}, TestID -> "activate-ring"]
 VerificationTest[
 	SingularSetRing[SingularEvaluate[session,"55","ReturnType"->"Object"]][[1]],
 	"SingularObjectHasNoRing", TestID -> "global-object"]

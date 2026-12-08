@@ -35,8 +35,8 @@ VerificationTest[
 VerificationTest[Module[{r,failed},
 	r=SingularPolynomialRing[clientSession,7,{"x","y"}];
 	failed=SingularPolynomialRing[clientSession,NextPrime[2^64],{"x","y"}];
-	{FailureQ[failed], SingularEvaluate[clientSession,"charstr(basering)"],DeleteObject[r]}],
-	{True,"ZZ/7",Null},TestID->"unsupported-large-characteristic-preserves-ring"]
+	{FailureQ[failed], SingularEvaluate[clientSession,"char(basering)"],DeleteObject[r]}],
+	{True,7,Null},TestID->"unsupported-large-characteristic-preserves-ring"]
 VerificationTest[Module[{mat,big=10^120+19},
 	SingularExecute[clientSession,"bigintmat clientMatrix[2][3]=0,-1," <> IntegerString[big] <> ",7,-" <> IntegerString[big] <> ",8;"];
 	mat=SingularEvaluate[clientSession,"clientMatrix"];

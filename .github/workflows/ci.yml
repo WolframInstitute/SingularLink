@@ -101,8 +101,16 @@ jobs:
           persist-credentials: false
       - if: runner.os == 'Linux'
         run: |
-          sudo apt-get -qq update
-          sudo apt-get install -y --no-install-recommends singular-ui singular-data singular-modules
+          . /etc/os-release
+          mirror=https://archive.ubuntu.com/ubuntu
+          if [[ "$RUNNER_ARCH" == ARM64 ]]; then mirror=https://ports.ubuntu.com/ubuntu-ports; fi
+          sources="$RUNNER_TEMP/singular.list"
+          for suite in "$VERSION_CODENAME" "$VERSION_CODENAME-updates" "$VERSION_CODENAME-security"; do
+            echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] $mirror $suite main universe"
+          done > "$sources"
+          apt_options=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_options[@]}" -qq update
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends singular-ui singular-data singular-modules
       - if: runner.os == 'macOS'
         run: brew install singular
         env:
