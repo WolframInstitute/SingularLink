@@ -2,20 +2,29 @@
 import argparse
 import os
 from pathlib import Path
+import shutil
 import subprocess
+
+from runtime import archived_files, check_layout, executable, host, member
 import tempfile
 import zipfile
 
 
-def bridge_bytes(args):
-    if args.source:
-        return args.source.read_bytes()
-    with zipfile.ZipFile(args.archive) as archive:
-        matches = [name for name in archive.namelist()
-                   if name.split("/")[-2:] == ["Resources", "bridge.sing"]]
-        if len(matches) != 1:
-            raise ValueError(f"Expected exactly one bridge in the paclet, found {matches}")
-        return archive.read(matches[0])
+def check_paclet(path, directory):
+    system = host()
+    root = directory / 'installed package' / 'Resources' / 'Runtime'
+    with zipfile.ZipFile(path) as archive:
+        for relative, entry in archived_files(archive).items():
+            target = root / member(relative)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(entry) as src, target.open('xb') as dest:
+                shutil.copyfileobj(src, dest)
+        bridge, = [n for n in archive.namelist() if n.endswith('/Resources/bridge.sing')]
+        contents = archive.read(bridge)
+    check_layout(root, system)
+    program = executable(root, system)
+    program.chmod(0o755)
+    check(str(program.resolve()), contents, directory)
 
 
 def literal(path):
@@ -84,4 +93,7 @@ if __name__ == "__main__":
     # On Windows the absolute drive path already contains a colon.
     prefix = "SingularLink QA " if os.name == "nt" else "SingularLink: QA "
     with tempfile.TemporaryDirectory(prefix=prefix) as tmp:
-        check(arguments.executable, bridge_bytes(arguments), Path(tmp))
+        if arguments.archive:
+            check_paclet(arguments.archive, Path(tmp))
+        else:
+            check(arguments.executable, arguments.source.read_bytes(), Path(tmp))

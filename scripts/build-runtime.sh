@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build a relocatable Singular from pinned sources without installing into the host.
 set -euo pipefail
+export COPYFILE_DISABLE=1
 root=$(cd "$(dirname "$0")/.." && pwd)
 case "$(uname -s)/$(uname -m)" in
     Darwin/arm64) system=MacOSX-ARM64 ;;
@@ -16,15 +17,9 @@ output="$root/build/runtimes/$system"
 sources="$root/build/runtime-sources"
 mkdir -p "$sources" "$output"
 cd "$work"
-while read -r checksum url; do
-    file=${url##*/}
-    if [[ ! -f $sources/$file ]]; then
-        curl --fail --location --silent --show-error --retry 3 "$url" -o "$work/$file"
-        echo "$checksum  $work/$file" | shasum -a 256 -c -
-        mv "$work/$file" "$sources/$file"
-    fi
-    echo "$checksum  $sources/$file" | shasum -a 256 -c -
-    tar -xf "$sources/$file"
+python3 "$root/scripts/runtime.py" fetch "$system"
+while read -r _ url; do
+    tar -xf "$sources/${url##*/}"
 done < "$root/scripts/runtime-sources.txt"
 
 jobs=${SINGULARLINK_BUILD_JOBS:-4}
@@ -33,6 +28,7 @@ export LC_ALL=C CC=cc CXX=c++ CFLAGS=-O2 CXXFLAGS='-O2 -std=c++11'
 unset CPATH LIBRARY_PATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH CPPFLAGS LDFLAGS
 case "$system" in
     MacOSX-*) export MACOSX_DEPLOYMENT_TARGET=13.0 ;;
+    Linux-*) export CXX='g++ -static-libgcc -static-libstdc++' ;;
     Windows-*) export CC='gcc -static-libgcc' CXX='g++ -static-libgcc -static-libstdc++' ;;
 esac
 case "$system" in
@@ -71,18 +67,16 @@ cp -RL "$prefix/share/factory" "$runtime/share/"
 for package in "$work"/{singular,gmp,mpfr,flint,cddlib}-*/; do
     name=$(basename "$package")
     mkdir -p "$runtime/licenses/$name"
-    find "$package" -maxdepth 1 -type f \( -iname 'copying*' -o -iname 'license*' -o -name 'GPL[23]' -o -name AUTHORS \) -exec cp '{}' "$runtime/licenses/$name/" \;
+    (cd "$package" && find . -type f \( -iname 'copying*' -o -iname 'copyright*' -o -iname 'license*' -o -iname 'licence*' -o -name 'GPL[23]' -o -name AUTHORS \) -print0) |
+    while IFS= read -r -d '' notice; do
+        mkdir -p "$runtime/licenses/$name/$(dirname "$notice")"
+        cp "$package/$notice" "$runtime/licenses/$name/$notice"
+    done
 done
 strip "$runtime/bin/$program"
 if [[ $system == Windows-* ]]; then
-    while read -r checksum url; do
+    while read -r _ url; do
         file=${url##*/}
-        if [[ ! -f $sources/$file ]]; then
-            curl --fail --location --silent --show-error --retry 3 "$url" -o "$work/$file"
-            echo "$checksum  $work/$file" | shasum -a 256 -c -
-            mv "$work/$file" "$sources/$file"
-        fi
-        echo "$checksum  $sources/$file" | shasum -a 256 -c -
         if [[ $file == *-x86_64.tar.xz ]]; then
             mkdir -p "$runtime/licenses/Cygwin"
             tar -xOf "$sources/$file" usr/bin/cygwin1.dll > "$runtime/bin/cygwin1.dll"
@@ -92,7 +86,14 @@ if [[ $system == Windows-* ]]; then
         fi
     done < "$root/scripts/cygwin-runtime.txt"
 fi
-if [[ $system == MacOSX-* ]]; then codesign --force --sign - "$runtime/bin/$program"; fi
+case "$system" in
+    MacOSX-*)
+        while read -r search_path; do
+            install_name_tool -delete_rpath "$search_path" "$runtime/bin/$program"
+        done < <(otool -l "$runtime/bin/$program" | awk '/cmd LC_RPATH/{getline; getline; print $2}')
+        codesign --force --sign - "$runtime/bin/$program" ;;
+    Linux-*) patchelf --remove-rpath "$runtime/bin/$program" ;;
+esac
 cd "$runtime"
 tar -czf "$output/runtime.tar.gz.part" .
 mv "$output/runtime.tar.gz.part" "$output/runtime.tar.gz"

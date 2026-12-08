@@ -8,7 +8,27 @@ permissions:
   contents: read
 
 jobs:
+  sources:
+    name: Fetch corresponding source once
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/runtime-sources/
+          key: singular-sources-${{ hashFiles('scripts/*-sources.txt', 'scripts/cygwin-runtime.txt') }}
+      - run: python3 scripts/runtime.py sources
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: corresponding-source
+          path: build/SingularLink-runtime-sources.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+
   build:
+    needs: sources
     name: ${{ matrix.system }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -30,15 +50,23 @@ jobs:
         id: cache
         with:
           path: build/runtimes/${{ matrix.system }}/runtime.tar.gz
-          key: singular-runtime-${{ matrix.system }}-${{ hashFiles('scripts/build-runtime.sh', 'scripts/*-sources.txt', 'scripts/cygwin-runtime.txt') }}
+          key: singular-runtime-${{ matrix.system }}-${{ hashFiles('scripts/build-runtime.sh', 'scripts/runtime.py', 'scripts/*-sources.txt', 'scripts/cygwin-runtime.txt') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: corresponding-source
+          path: build
+      - if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: tar -xzf build/SingularLink-runtime-sources.tar.gz build/runtime-sources
       - if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get -qq update
-          sudo apt-get install -y build-essential bison flex libtool-bin m4 pkg-config
+          sudo apt-get install -y build-essential bison flex libtool-bin m4 pkg-config patchelf
       - if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
         uses: cygwin/cygwin-install-action@5a1b0cd107181fa6bb6bf3f90d500f4fb3132f18 # v7.0.0
         with:
-          packages: gcc-core gcc-g++ make m4 bison flex libtool pkg-config curl perl-Digest-SHA patch diffutils
+          packages: gcc-core gcc-g++ make m4 bison flex libtool pkg-config curl python3 patch diffutils
           add-to-path: false
           install-dir: 'D:\cygwin'
       - if: runner.os != 'Windows' && steps.cache.outputs.cache-hit != 'true'

@@ -1,0 +1,7 @@
+# Build the bundled Singular program
+
+Use a 64-bit Linux or macOS compiler toolchain, or GCC in 64-bit Cygwin on Windows. The build uses Bash, GNU Make, a C and C++ compiler, Python 3, curl, tar, m4, flex, bison and pkg-config. Linux also needs patchelf. Run `scripts/build-runtime.sh` from the checkout or the extracted source kit. `SINGULARLINK_BUILD_JOBS` sets the number of parallel compiler jobs.
+
+The script checks every download against `scripts/runtime-sources.txt` and, on Windows, `scripts/cygwin-runtime.txt`. The source kit includes these exact downloads so it can be rebuilt offline. Each build produces `build/runtimes/<SystemID>/runtime.tar.gz` with Singular, its standard libraries, finite-field tables and license notices. The Windows build also includes its Cygwin DLL. Tools invoked separately by specialized Singular libraries retain their own installation requirements.
+
+`make all` builds and tests the local platform paclet. `make test-singular` runs the Wolfram integration suites. `make benchmark` measures calls against a real interpreter. For a source checkout, `PacletDirectoryLoad[ExpandFileName["SingularLink"]]` loads the Wolfram code. Set `SINGULARLINK_EXECUTABLE` or the session's `"Executable"` option to test another installation.

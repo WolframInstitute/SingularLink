@@ -13,4 +13,9 @@ result = PublishPacletPage[paclet, "SingularLink", "Account" -> account, "Build"
 	"CheckOptions" -> {"Wait" -> 600}];
 If[!AssociationQ[result] || !TrueQ[result["Resource"]["Deployed"]] || !TrueQ[result["Check"]["OK"]],
 	Print["The resource or its published pages failed their checks."]; Exit[1]];
+Get[FileNameJoin[{repository,"scripts","platform-resources.wl"}]];
+systems = RunProcess[{"python3",FileNameJoin[{repository,"scripts","runtime.py"}],"systems"}];
+If[systems["ExitCode"] =!= 0, Print[systems["StandardError"]]; Exit[1]];
+attached = Catch[publishPlatforms[result["Resource"]["Resource"], PacletObject[File[paclet]], StringSplit[systems["StandardOutput"]]]];
+If[attached =!= True, Print[attached]; Exit[1]];
 Print[result["Site"]["Site"]];

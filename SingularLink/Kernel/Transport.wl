@@ -1,6 +1,6 @@
 (* ::Package:: *)
 PackageScoped[{linkFailure, checked, rejecting, rejected, nativeQuote, rawExchange, readUTF8,
-	locateExecutable, validTimeQ, checkSource, bridgePath, checkOptions, finishProcess, transportFailure, nativeFileName}];
+	locateExecutable, bundledExecutable, validTimeQ, checkSource, bridgePath, checkOptions, finishProcess, transportFailure, nativeFileName}];
 
 linkFailure[tag_String, message_String, extra_Association : <||>] :=
 	Failure[tag, Join[<|"MessageTemplate" -> message|>, extra]]
@@ -28,19 +28,34 @@ nativeQuote[value_String] := (checkSource[value]; "\"" <> StringReplace[value, {
 bridgePath[] := PacletObject["WolframInstitute/SingularLink"]["AssetLocation", "SingularBridge"]
 nativeFileName[path_String] := If[$OperatingSystem === "Windows", StringReplace[path, "\\" -> "/"], path]
 
-locateExecutable[requested_] := Module[{override, directories, candidates, executable},
+(* PacletInstall can clear the execute bit on Unix. Repair only the binary shipped in this paclet. *)
+bundledExecutable[path_String] := Module[{permissions},
+	If[FileType[path] =!= File,
+		rejected["SingularExecutableNotFound", "The bundled Singular program is missing. Reinstall SingularLink."]];
+	If[$OperatingSystem =!= "Windows",
+		permissions = Lookup[FileInformation[path], "UnixPermissionsString", ""];
+		If[!StringContainsQ[permissions, "x"] && Quiet[Check[RunProcess[{"/bin/chmod", "u+x", path}, "ExitCode"], $Failed]] =!= 0,
+			rejected["SingularStartFailed", "The bundled Singular program cannot be made executable.", <|"Path" -> path|>]]];
+	path
+]
+
+locateExecutable[requested_] := Module[{override, directories, candidates, executable, paclet, runtime},
 	override = If[requested === Automatic, Environment["SINGULARLINK_EXECUTABLE"], requested];
 	If[requested =!= Automatic || (StringQ[override] && override =!= ""),
 		If[!StringQ[override] || override === "" || FileType[ExpandFileName[override]] =!= File,
 			rejected["SingularExecutableNotFound", "The selected Singular executable does not exist.", <|"Path" -> override|>]];
-		ExpandFileName[override],
-		directories = StringSplit[Replace[Environment["PATH"], Except[_String] -> ""], If[$OperatingSystem === "Windows", ";", ":"]];
-		executable = If[$OperatingSystem === "Windows", "Singular.exe", "Singular"];
-		candidates = FileNameJoin[{#, executable}] & /@ DeleteDuplicates[Join[
-			DeleteCases[directories, ""], If[$OperatingSystem === "MacOSX", {"/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"}, {}]]];
-		Replace[SelectFirst[candidates, FileType[#] === File &, None], None :> rejected["SingularExecutableNotFound",
-			"Install Singular or specify its executable with the \"Executable\" option or SINGULARLINK_EXECUTABLE."]]
-	]
+		Return[ExpandFileName[override]]];
+	executable = If[$OperatingSystem === "Windows", "Singular.exe", "Singular"];
+	paclet = PacletObject["WolframInstitute/SingularLink"];
+	If[paclet["Qualifier"] === $SystemID,
+		runtime = FileNameJoin[{paclet["Location"], "Resources", "Runtime", "bin", executable}];
+		Return[bundledExecutable[runtime]]];
+	(* A source checkout can also run against an existing local installation. *)
+	directories = StringSplit[Replace[Environment["PATH"], Except[_String] -> ""], If[$OperatingSystem === "Windows", ";", ":"]];
+	candidates = FileNameJoin[{#, executable}] & /@ DeleteDuplicates[Join[
+		DeleteCases[directories, ""], If[$OperatingSystem === "MacOSX", {"/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"}, {}]]];
+	Replace[SelectFirst[candidates, FileType[#] === File &, None], None :> rejected["SingularExecutableNotFound",
+		"Install the SingularLink paclet for this system or specify the path to Singular."]]
 ]
 
 readUTF8[path_String] := Module[{bytes = Quiet@Check[BinaryReadList[path, "Byte"], $Failed]},

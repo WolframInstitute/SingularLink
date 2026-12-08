@@ -3,3 +3,5 @@
 *.wlt text eol=lf
 *.wls text eol=lf
 *.sh text eol=lf
+/scripts/*-sources.txt text eol=lf
+/scripts/cygwin-runtime.txt text eol=lf

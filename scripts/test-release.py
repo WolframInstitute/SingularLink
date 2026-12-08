@@ -24,8 +24,12 @@ class ReleaseTest(unittest.TestCase):
         (release.PACLET / "PacletInfo.wl").write_text('"Version" -> "0.1.0",\n', encoding="utf-8")
         (release.ROOT / "build").mkdir()
         self.archive = "WolframInstitute__SingularLink-0.1.0.paclet"
-        for directory in (release.ROOT, release.PACLET):
-            (directory / "build" / self.archive).write_bytes(b"verified bytes")
+        (release.ROOT / "build/common").mkdir()
+        (release.ROOT / "build/common" / self.archive).write_bytes(b"verified bytes")
+        (release.PACLET / "build" / self.archive).write_bytes(b"verified bytes")
+        for system in release.SYSTEMS:
+            (release.ROOT / "build" / f"WolframInstitute__SingularLink-{system}-0.1.0.paclet").write_bytes(system.encode())
+        (release.ROOT / "build/SingularLink-runtime-sources.tar.gz").write_bytes(b"corresponding source")
         release.git("init", "-q", "-b", "main")
         release.git("add", ".")
         self.commit("initial")
@@ -50,7 +54,7 @@ class ReleaseTest(unittest.TestCase):
             release.run(self.inputs)
 
     def test_archive_tampering(self):
-        (self.inputs.directory / self.archive).write_bytes(b"changed")
+        (self.inputs.directory / "WolframInstitute__SingularLink-Windows-x86-64-0.1.0.paclet").write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "checksum"):
             release.run(self.inputs)
 

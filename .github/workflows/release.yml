@@ -67,7 +67,7 @@ jobs:
     steps:
       - run: |
           apt-get -qq update
-          apt-get install -y --no-install-recommends git ca-certificates make python3 singular-ui singular-data singular-modules
+          apt-get install -y --no-install-recommends git ca-certificates make python3 curl
           git config --system --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -85,6 +85,8 @@ jobs:
         run: |
           python3 scripts/release-artifact.py verify build/release
           tar -xzf build/release/pacletpage-build.tar.gz -C SingularLink
+          mkdir -p build/common
+          cp SingularLink/build/*.paclet build/common/
           cp build/release/*.paclet build/
           make deps
           wolframscript -file scripts/pack.wls restore
@@ -119,11 +121,19 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           sha256sum --check SHA256SUMS
+          mkdir public
+          cp SingularLink-runtime-sources.tar.gz public/
+          for archive in *.paclet; do
+            system=${archive#WolframInstitute__SingularLink-}
+            cp "$archive" "public/SingularLink-${system%-*}.paclet"
+          done
+          cd public
+          sha256sum -- *.paclet *.tar.gz > SHA256SUMS
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --draft --title "$TAG" --generate-notes --verify-tag
           fi
           assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
-          for asset in *.paclet pacletpage-build.tar.gz build.json SHA256SUMS; do
+          for asset in *.paclet *.tar.gz SHA256SUMS; do
             if grep -Fxq "$asset" <<< "$assets"; then
               gh release download "$TAG" --pattern "$asset" --dir "$RUNNER_TEMP/existing" --clobber
               cmp "$asset" "$RUNNER_TEMP/existing/$asset"
