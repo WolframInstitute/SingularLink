@@ -15,7 +15,8 @@ usage() {
     exit 2
 }
 
-[ "$#" -eq 1 ] && [ -n "$1" ] || usage
+[ "$#" -eq 1 ] || usage
+[ -n "$1" ] || usage
 commit=$1
 tries=${CI_RUN_TRIES:-10}
 wait_seconds=${CI_RUN_WAIT:-30}
