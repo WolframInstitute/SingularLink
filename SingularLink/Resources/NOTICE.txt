@@ -1,0 +1,3 @@
+SingularLink is distributed under GPL-2.0-or-later. The accompanying LICENSE contains version 2.
+Its session and object interface follows Wolfram Institute's PARILink.
+Singular is a separately installed program. Its executable and native libraries are distributed by their respective projects.

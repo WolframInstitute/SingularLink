@@ -1,0 +1,23 @@
+VerificationTest[
+	Sort[Last[StringSplit[#,"`"]]& /@ Names["WolframInstitute`SingularLink`*"]],
+	Sort[{"StartSingularSession","SingularSession","SingularObject","SingularExecute","SingularEvaluate","SingularCall","SingularPart","SingularLoadLibrary","SingularPolynomialRing","SingularSetRing","SingularPolynomial","SingularPolynomialRules"}],
+	TestID -> "public-context"]
+VerificationTest[StartSingularSession["Executable" -> FileNameJoin[{$TemporaryDirectory,CreateUUID[]} ]][[1]],"SingularExecutableNotFound", TestID -> "explicit-missing-executable"]
+VerificationTest[StartSingularSession[TimeConstraint -> 0][[1]],"SingularInvalidOption", TestID -> "zero-timeout"]
+VerificationTest[StartSingularSession[TimeConstraint -> -Infinity][[1]],"SingularInvalidOption", TestID -> "negative-infinite-timeout"]
+VerificationTest[StartSingularSession["UnknownOption" -> True][[1]],"SingularInvalidOption", TestID -> "unknown-option"]
+VerificationTest[StartSingularSession[42][[1]],"SingularInvalidArguments", TestID -> "bad-start-argument"]
+VerificationTest[SingularEvaluate["bad","x"][[1]],"SingularInvalidArguments", TestID -> "bad-session-form"]
+VerificationTest[SingularEvaluate[SingularSession["closed"],"2+2"][[1]],"SingularSessionClosed", TestID -> "closed-session"]
+VerificationTest[SingularCall[SingularSession["closed"],"hello world"][[1]],"SingularInvalidName", TestID -> "function-name-validation"]
+VerificationTest[SingularCall[SingularSession["closed"],"string",1.5][[1]],"SingularInvalidArgument", TestID -> "inexact-scalar"]
+VerificationTest[SingularExecute[SingularSession["closed"],FromCharacterCode[{0}]][[1]],"SingularInvalidString", TestID -> "nul-source"]
+VerificationTest[SingularCall[SingularSession["closed"],"string",FromCharacterCode[{0}]][[1]],"SingularInvalidString", TestID -> "nul-data"]
+VerificationTest[SingularPolynomialRing[SingularSession["closed"],9,{"x"}][[1]],"SingularInvalidRing", TestID -> "composite-characteristic"]
+VerificationTest[SingularPolynomialRing[SingularSession["closed"],0,{"x","x"}][[1]],"SingularInvalidRing", TestID -> "duplicate-variables"]
+VerificationTest[SingularPolynomialRing[SingularSession["closed"],0,{"x","x+1"}][[1]],"SingularInvalidRing", TestID -> "invalid-variable"]
+VerificationTest[SingularPolynomial[SingularSession["closed"],{{-1}->1}][[1]],"SingularInvalidPolynomial", TestID -> "negative-exponents"]
+VerificationTest[SingularPolynomial[SingularSession["closed"],{{1}->1,{1,0}->1}][[1]],"SingularInvalidPolynomial", TestID -> "heterogeneous-exponents"]
+VerificationTest[SingularEvaluate[SingularSession["closed"],"1","ReturnType" -> "Guess"][[1]],"SingularInvalidOption", TestID -> "unknown-result-format"]
+VerificationTest[DeleteObject[SingularSession["closed"]],Null,TestID -> "idempotent-session-close"]
+VerificationTest[ToBoxes[SingularObject["missing","fake"]],_InterpretationBox,SameTest -> MatchQ,TestID -> "offline-object-format"]

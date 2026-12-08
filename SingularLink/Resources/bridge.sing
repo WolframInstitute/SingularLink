@@ -1,0 +1,92 @@
+// Executed at interpreter level, so user definitions survive between requests.
+// Native data is written to a separate file. Standard output is user output.
+string slinkNewline = "
+";
+
+proc slinkFormat(def value, string mode, string path)
+{
+  string kind = typeof(value);
+  string format = "handle";
+  string data = "";
+  if (mode == "String" || (mode != "Object" && kind == "string"))
+  {
+    format = "text"; data = string(value);
+  }
+  else
+  {
+    if (mode != "Object")
+    {
+      if (kind == "none") { format = "void"; }
+      if (kind == "int" || kind == "bigint")
+      { format = "integer"; data = string(value); }
+      if (kind == "intvec" || kind == "bigintvec")
+      { format = "vector"; data = string(value); }
+      if (kind == "intmat" || kind == "bigintmat")
+      {
+        // A Wolfram empty list loses the column count of a zero-row matrix.
+        if (nrows(value) == 0)
+        {
+          if (mode == "Copy") { format = "unavailable"; }
+          write(":w " + path, kind + slinkNewline + format + slinkNewline);
+          return(format == "handle");
+        }
+        // bigintmat display syntax changed between Singular 4.2 and 4.4.
+        // Send the dimensions and exact entries independently of display.
+        int rowIndex, columnIndex;
+        link outputFile = "ASCII:w " + path;
+        write(outputFile, kind + slinkNewline + "matrix" + slinkNewline + string(nrows(value)) + "," + string(ncols(value)));
+        for (rowIndex=1; rowIndex<=nrows(value); rowIndex++)
+        {
+          for (columnIndex=1; columnIndex<=ncols(value); columnIndex++)
+          { write(outputFile, string(value[rowIndex,columnIndex])); }
+        }
+        close(outputFile);
+        return(0);
+      }
+      if (kind == "number")
+      {
+        if (charstr(basering) == "QQ") { format = "rational"; data = string(value); }
+      }
+      if (mode == "Copy" && format == "handle") { format = "unavailable"; }
+    }
+  }
+  if (format == "handle" && defined(basering))
+  {
+    if (!find(" int bigint string intvec bigintvec intmat bigintmat ring qring proc ", " " + kind + " ")) { format = "scoped"; }
+  }
+  write(":w " + path, kind + slinkNewline + format + slinkNewline + data);
+  if (format == "scoped") { return(2); }
+  return(format == "handle");
+}
+
+// Setting a ring inside a procedure restores the caller's ring on return.
+proc slinkRelease(def ownerRing, string valueName, string markerName)
+{
+  setring ownerRing;
+  execute("if (defined("+valueName+")) {kill "+valueName+";}");
+  execute("if (defined("+markerName+")) {kill "+markerName+";}");
+}
+
+proc slinkRules(poly value, string path)
+{
+  int ground = char(basering);
+  string domain = charstr(basering);
+  if (domain != "QQ" && domain != "ZZ/" + string(ground))
+  { write(":w " + path, "poly" + slinkNewline + "unavailable" + slinkNewline); return(); }
+  link destination = "ASCII:w " + path;
+  write(destination, "poly" + slinkNewline + "rules" + slinkNewline + string(ground));
+  if (value != 0)
+  {
+    int column;
+    poly variableProduct = 1;
+    for (column=1; column<=nvars(basering); column++) { variableProduct = variableProduct * var(column); }
+    matrix terms = coef(value, variableProduct);
+    for (column=1; column<=ncols(terms); column++)
+    {
+      number coefficient = leadcoef(terms[2,column]);
+      write(destination, string(leadexp(terms[1,column])) + ":" + string(coefficient));
+      kill coefficient;
+    }
+  }
+  close(destination);
+}

@@ -1,0 +1,5 @@
+/build/
+/SingularLink/build/
+/SingularLink/Documentation/
+*.paclet
+.DS_Store
