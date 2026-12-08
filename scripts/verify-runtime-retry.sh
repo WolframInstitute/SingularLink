@@ -13,9 +13,17 @@ failed_revision() {
                 .path == ".github/workflows/ci.yml" and .conclusion == "failure") | .head_sha'
 }
 
+verify_fetch_recipe() {
+    git merge-base --is-ancestor "$1" HEAD
+    # Staging maps the raw archive into the installed paclet. The source
+    # compiler uses the fetch command, whose inputs must still be identical.
+    local omit_staging='/^def member(/,/^if __name__ == /d'
+    diff <(git show "$1:scripts/runtime.py" | sed "$omit_staging") <(sed "$omit_staging" scripts/runtime.py)
+}
+
 unix_revision=$(failed_revision "$unix_run")
-git merge-base --is-ancestor "$unix_revision" HEAD
-git diff --exit-code "$unix_revision" HEAD -- scripts/runtime.py scripts/runtime-sources.txt scripts/singular-data-path.patch \
+verify_fetch_recipe "$unix_revision"
+git diff --exit-code "$unix_revision" HEAD -- scripts/runtime-sources.txt scripts/singular-data-path.patch \
   scripts/COPYING.RUNTIME scripts/test-native.py SingularLink/Resources/bridge.sing
 # Compare the exact recipe outside the Windows compiler and DLL packaging blocks.
 unix_recipe() {
@@ -33,7 +41,7 @@ passed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$unix_run/jobs
 
 if [[ -n $windows_run ]]; then
     windows_revision=$(failed_revision "$windows_run")
-    git merge-base --is-ancestor "$windows_revision" HEAD
-    git diff --exit-code "$windows_revision" HEAD -- scripts/build-runtime.sh scripts/runtime.py \
+    verify_fetch_recipe "$windows_revision"
+    git diff --exit-code "$windows_revision" HEAD -- scripts/build-runtime.sh \
         scripts/runtime-sources.txt scripts/cygwin-runtime.txt scripts/COPYING.RUNTIME 'scripts/*.patch'
 fi

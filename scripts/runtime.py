@@ -78,6 +78,15 @@ def member(name):
     return path
 
 
+def installed_path(system, name):
+    path = member(name)
+    # Cygwin mounts the DLL's bin directory at /usr/bin. Singular looks for
+    # its data in ../share relative to that mount, including on a clean PC.
+    if system.startswith('Windows') and path.parts[:1] == ('share',):
+        return PurePosixPath('usr') / path
+    return path
+
+
 def extract(system, destination):
     bundle = ROOT / 'build/runtimes' / system / 'runtime.tar.gz'
     destination.mkdir(parents=True, exist_ok=True)
@@ -85,7 +94,7 @@ def extract(system, destination):
         raise ValueError(f'Expected an empty runtime directory: {destination}')
     with tarfile.open(bundle) as archive:
         for item in archive:
-            path = destination / member(item.name)
+            path = destination / installed_path(system, item.name)
             if item.isdir():
                 path.mkdir(parents=True, exist_ok=True)
                 continue
@@ -114,9 +123,9 @@ def check_layout(root, system):
     if not ok:
         raise ValueError(f'Wrong executable for {system}: {program}')
     for item in ['share/singular/LIB/primdec.lib', 'share/singular/LIB/standard.lib']:
-        if not (root / item).is_file():
+        if not (root / installed_path(system, item)).is_file():
             raise ValueError(f'Missing runtime file: {item}')
-    if not any((root / 'share/factory/gftables').glob('*')):
+    if not any((root / installed_path(system, 'share/factory/gftables')).glob('*')):
         raise ValueError('Missing finite field tables')
     for item in ['singular-*/COPYING', 'singular-*/GPL2', 'singular-*/GPL3', 'gmp-*/COPYING*', 'mpfr-*/COPYING*', 'flint-*/COPYING*', 'cddlib-*/COPYING*']:
         if not any((root / 'licenses').glob(item)):
@@ -141,7 +150,7 @@ def verify_archive(system, path):
         for item in original:
             if item.isdir():
                 continue
-            name = member(item.name).as_posix()
+            name = installed_path(system, item.name).as_posix()
             with original.extractfile(item) as source, archive.open(packed.pop(name)) as dest:
                 if sha256(source) != sha256(dest):
                     raise ValueError(f'Packaged runtime differs: {name}')

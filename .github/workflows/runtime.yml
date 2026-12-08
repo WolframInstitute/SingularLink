@@ -113,8 +113,7 @@ jobs:
         shell: bash
         run: |
           root='build/relocated Singular'
-          mkdir -p "$root"
-          tar -xzf "build/runtimes/$SYSTEM/runtime.tar.gz" -C "$root"
+          python scripts/runtime.py extract "$SYSTEM" "$root"
           program="$PWD/$root/bin/Singular"
           if [[ $RUNNER_OS == Windows ]]; then program=$(cygpath -w "$program.exe"); fi
           python scripts/test-native.py --source SingularLink/Resources/bridge.sing --executable "$program"
