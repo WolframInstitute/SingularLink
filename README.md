@@ -4,12 +4,14 @@ Use [Singular](https://www.singular.uni-kl.de/) to compute with polynomials and 
 
 ## Install
 
-Run this once in a notebook. It downloads the [release](https://github.com/WolframInstitute/SingularLink/releases) for your computer.
+Run this in a notebook to install the version for your computer.
 
 ```wolfram
 PacletInstall[
-  "https://github.com/WolframInstitute/SingularLink/releases/latest/download/SingularLink-" <>
-    $SystemID <> ".paclet"
+  ResourceObject[
+    CloudObject["https://www.wolframcloud.com/obj/wolframinstitute/DeployedResources/Paclet/WolframInstitute/SingularLink"]
+  ]["PacletFile"],
+  "ShowProgress" -> True
 ]
 ```
 

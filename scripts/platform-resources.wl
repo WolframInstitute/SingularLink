@@ -9,24 +9,30 @@ upload[file_String, name_String, mime_String] := Module[{object, downloaded},
 	If[!MatchQ[object,_CloudObject] || SetPermissions[object, All -> "Read"] === $Failed, Throw["Upload failed for " <> name]];
 	downloaded = CreateTemporary[];
 	WithCleanup[
-		If[!MatchQ[URLDownload[First[object],downloaded],_File | _String] || FileHash[downloaded,"SHA256"] =!= FileHash[file,"SHA256"],
+		(* Wolfram Cloud marks .tar.gz files with Content-Encoding. Compare the public archive bytes. *)
+		If[RunProcess[{"curl", "--fail", "--silent", "--show-error", "--location", "--header", "Accept-Encoding: identity",
+			"--output", downloaded, First[object]}, "ExitCode"] =!= 0 || FileHash[downloaded,"SHA256"] =!= FileHash[file,"SHA256"],
 			Throw["Public download differs for " <> name]],
 		If[FileExistsQ[downloaded],DeleteFile[downloaded]]];
 	object
 ];
 
-publishPlatforms[resource_, info_PacletObject, systems_List] := Module[{directory, version, path, source, records, file, object, metadata, selected},
+publishPlatforms[resource_, info_PacletObject, systems_List] := Module[{directory, version, path, folder, source, records, file, object, metadata, selected},
 	directory = FileNameJoin[{repository,"build","release"}];
 	version = info["Version"];
-	path = "SingularLink/Releases/" <> version <> "/";
-	source = upload[FileNameJoin[{directory,"SingularLink-runtime-sources.tar.gz"}],path <> "SingularLink-runtime-sources.tar.gz","application/gzip"];
+	(* The documentation site at SingularLink is a file in the publishing account. *)
+	path = "PacletReleases/SingularLink/" <> version;
+	folder = CloudObject[path];
+	If[FileType[folder] === None, CreateDirectory[folder]];
+	If[FileType[folder] =!= Directory, Throw["Could not open the release directory " <> path]];
+	source = upload[FileNameJoin[{directory,"SingularLink-runtime-sources.tar.gz"}],path <> "/SingularLink-runtime-sources.tar.gz","application/gzip"];
 	records = AssociationMap[Function[system, With[{name = "WolframInstitute__SingularLink-" <> system <> "-" <> version <> ".paclet"},
 		Join[KeyTake[First[info],{"Name","Version","Description","PublisherID","WolframVersion"}],
 			<|"UUID" -> CreateUUID[], "ResourceType" -> "Paclet", "SystemID" -> system, "Autoload" -> True,
-				"PacletFile" -> upload[FileNameJoin[{directory,name}],path <> name,"application/zip"], "SourceURL" -> First[source]|>]]], systems];
+				"PacletFile" -> upload[FileNameJoin[{directory,name}],path <> "/" <> name,"application/zip"], "SourceURL" -> First[source]|>]]], systems];
 	file = FileNameJoin[{repository,"build","platforms.wl"}];
 	If[!StringQ[Export[file,platformDescription[records],"Text"]],Throw["Could not write platform resource description"]];
-	selected = upload[file,path <> "platforms.wl","text/plain"];
+	selected = upload[file,path <> "/platforms.wl","text/plain"];
 	object = CloudObject[resource];
 	metadata = Association[Lookup[Options[object, MetaInformation], MetaInformation]];
 	If[!AssociationQ[metadata] || !MatchQ[SetOptions[object, MetaInformation -> Append[metadata,"ResourceLocation" -> selected]],{__Rule}],
