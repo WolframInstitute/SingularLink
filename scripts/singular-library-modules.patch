@@ -1,0 +1,32 @@
+--- a/Singular/LIB/arnold.lib
++++ b/Singular/LIB/arnold.lib
+@@ -87,7 +87,6 @@
+ is given up to filtration d, where d is a determinacy bound for the polynomial, if possible
+ ";
+
+-LIB "gfanlib.so";
+ LIB "polyclass.lib";
+ LIB "absfact.lib";
+ LIB "primdec.lib";
+@@ -106,6 +105,7 @@
+
+ static proc mod_init()
+ {
++  LIB "gfanlib.so";
+   newstruct("List","ring in, number newFromOld, list values");
+ }
+
+--- a/Singular/LIB/KVequiv.lib
++++ b/Singular/LIB/KVequiv.lib
+@@ -37,7 +37,10 @@
+ LIB "polylib.lib";
+
+ // then the ones written in C/C++
+-LIB("loctriv.so");
++static proc mod_init()
++{
++  LIB "loctriv.so";
++}
+
+ ////////////////////////////////////////////////////////////////////////////
+ // PROCEDURES

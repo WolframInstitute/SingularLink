@@ -43,7 +43,9 @@ SingularEvaluate[session_SingularSession, source_String, opts : OptionsPattern[]
 	expressionResult[session,source,{},OptionValue["ReturnType"],OptionValue[TimeConstraint],OptionValue["Output"]]]
 SingularEvaluate[___] := invalidArguments[SingularEvaluate]
 
-SingularCall[session_SingularSession, name_String, args : Except[_Rule | _RuleDelayed]..., opts : OptionsPattern[]] := rejecting@Module[
+(* OptionsPattern also matches {} and {{}}. Keep those as native list arguments. *)
+callOptionQ[value_] := OptionQ[value] && !FreeQ[value, _Rule | _RuleDelayed]
+SingularCall[session_SingularSession, name_String, args : Longest[Except[_?callOptionQ]...], opts : OptionsPattern[]] := rejecting@Module[
 	{arguments, expression},
 	checkOptions[SingularCall,{opts}];
 	If[!callableQ[name], rejected["SingularInvalidName","Use a native function name, optionally qualified by its package."]];
@@ -75,9 +77,9 @@ SingularPart[___] := invalidArguments[SingularPart]
 
 SingularPolynomialRing[session_SingularSession, characteristic_Integer, names : {__String}, order_String : "dp", opts : OptionsPattern[]] := rejecting[
 	checkOptions[SingularPolynomialRing,{opts}];
-	If[!(characteristic === 0 || (characteristic > 0 && PrimeQ[characteristic])) ||
+	If[!(characteristic === 0 || (0 < characteristic <= 2^31 - 1 && PrimeQ[characteristic])) ||
 		!DuplicateFreeQ[names] || !AllTrue[names,identifierQ] || !identifierQ[order],
-		rejected["SingularInvalidRing", "Supply characteristic zero or a prime, distinct variable names and a simple monomial order."]];
+		rejected["SingularInvalidRing", "Supply characteristic zero or a prime at most 2147483647, distinct variable names and a simple monomial order."]];
 	evaluateNative[session,Function[name, "ring " <> name <> "=" <> IntegerString[characteristic] <> ",(" <>
 		StringRiffle[names,","] <> ")," <> order <> ";"], {}, "Object",OptionValue[TimeConstraint],"Discard"]]
 SingularPolynomialRing[___] := invalidArguments[SingularPolynomialRing]
@@ -89,24 +91,27 @@ SingularSetRing[object : SingularObject[id_String,name_String], opts : OptionsPa
 	runRequest[session,Function[path,"setring " <> target <> ";"],OptionValue[TimeConstraint],"Discard",None]]
 SingularSetRing[___] := invalidArguments[SingularSetRing]
 
-termCode[session_SingularSession, Rule[powers_List, coefficient_]] := Module[{factors, scalar},
-	scalar = First[encodedArgument[session,coefficient]];
-	If[IntegerQ[coefficient], scalar = "number(" <> scalar <> ")"];
+termCode[Rule[powers_List, coefficient_]] := Module[{factors, scalar},
+	scalar = numberLiteral[Numerator[coefficient]];
+	If[!IntegerQ[coefficient], scalar = "(" <> scalar <> "/" <> numberLiteral[Denominator[coefficient]] <> ")"];
 	factors = MapIndexed[If[#1 === 0, Nothing, "var(" <> IntegerString[First[#2]] <> ")^" <> IntegerString[#1]]&, powers];
 	StringRiffle[Prepend[factors,scalar], "*"]
 ]
 
-SingularPolynomial[session_SingularSession, rules_List, opts : OptionsPattern[]] := rejecting@Module[{width, expression},
+SingularPolynomial[session_SingularSession, rules_List, opts : OptionsPattern[]] := rejecting@Module[{width, denominators, check, expression},
 	checkOptions[SingularPolynomial,{opts}];
 	If[!MatchQ[rules,{Rule[{__Integer?NonNegative}, _Integer | _Rational]...}] || Length[DeleteDuplicates[Length[First[#]]& /@ rules]] > 1,
 		rejected["SingularInvalidPolynomial", "Use equal-length vectors of nonnegative exponents and exact rational or integer coefficients."]];
 	width = If[rules === {},None,Length[First[First[rules]]]];
-	expression = If[rules === {}, "0", StringRiffle[termCode[session,#]& /@ rules,"+"]];
-	evaluateNative[session,Function[name,"poly " <> name <> "=" <> expression <> ";"],{},"Object",OptionValue[TimeConstraint],"Discard",width]]
+	denominators = DeleteDuplicates[Cases[rules, Rule[_, c_Rational] :> Denominator[c]]];
+	(* QQ and prime fields already reject division by zero. Other coefficient rings can truncate division. *)
+	check = If[denominators === {}, "", "if(slinkGroundCharacteristic()<0){slinkCheckDenominators(list(" <>
+		StringRiffle[IntegerString /@ denominators,","] <> "));}\n"];
+	expression = If[rules === {}, "0", StringRiffle[termCode /@ rules,"+"]];
+	evaluateNative[session,Function[name,check <> "poly " <> name <> "=" <> expression <> ";"],{},"Object",OptionValue[TimeConstraint],"Discard",width]]
 SingularPolynomial[___] := invalidArguments[SingularPolynomial]
 
-SingularPolynomialRules[object_SingularObject, opts : OptionsPattern[]] := rejecting[
+SingularPolynomialRules[object : SingularObject[_String,_String], opts : OptionsPattern[]] := rejecting[
 	checkOptions[SingularPolynomialRules,{opts}];
-	If[object["Type"] =!= "poly", rejected["SingularInvalidPolynomial","Supply a retained Singular polynomial."]];
 	readObject[object,"Rules",OptionValue[TimeConstraint]]]
 SingularPolynomialRules[___] := invalidArguments[SingularPolynomialRules]

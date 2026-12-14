@@ -60,9 +60,10 @@ export CPPFLAGS="-I$prefix/include" LDFLAGS="-L$prefix/lib" PKG_CONFIG_LIBDIR="$
 (cd cddlib-*/ && ./configure "${common[@]}" && make -j"$jobs" && make install)
 cd singular-*/
 patch -p1 < "$root/scripts/singular-data-path.patch"
+patch -p1 < "$root/scripts/singular-library-modules.patch"
 ./configure "${common[@]}" --with-gmp="$prefix" --with-flint=yes --without-ntl --without-readline --without-python --without-dbm \
     --enable-p-procs-static --disable-p-procs-dynamic --enable-gfanlib \
-    --with-builtinmodules=gfanlib,syzextra,customstd,interval,subsets,loctriv,gitfan,freealgebra
+    --with-builtinmodules=gfanlib,syzextra,customstd,interval,subsets,loctriv,gitfan,freealgebra,cohomo
 make -j"$jobs"
 make install
 runtime="$work/runtime"

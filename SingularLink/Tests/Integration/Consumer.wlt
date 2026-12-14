@@ -28,6 +28,40 @@ VerificationTest[checkProducts[0,"ls"],True,TestID->"consumer-random-local-lex-p
 VerificationTest[checkProducts[7,"ds"],True,TestID->"consumer-random-local-prime-products"]
 VerificationTest[checkProducts[101,"lp"],True,TestID->"consumer-random-lex-prime-products"]
 
+VerificationTest[And @@ Flatten[Table[
+	Module[{ring, data, p, expected},
+		ring = SingularPolynomialRing[clientSession,0,{"x"},order];
+		data = Table[{k} -> (-1)^k/(k+1),{k,0,n-1}];
+		expected = If[order === "lp",Reverse[data],data];
+		WithCleanup[p = SingularPolynomial[clientSession,data],
+			SingularPolynomialRules[p] === expected && SingularCall[clientSession,"size",p] === n,
+			DeleteObject[p]; DeleteObject[ring]]],
+	{order,{"lp","ls"}},{n,{255,256,257,800}}]], True, TestID -> "large-exports-preserve-coefficients-order-and-native-input"]
+
+VerificationTest[{
+	SingularCall[clientSession,"size",{}],
+	SingularCall[clientSession,"size",{{}}],
+	SingularCall[clientSession,"size",{},{"Output" -> "Capture"}]["Result"],
+	SingularCall[clientSession,"size",SingularPart[SingularCall[clientSession,"list",4,{}],2]]
+}, {0,1,0,0}, TestID -> "empty-lists-are-positional-arguments"]
+
+VerificationTest[Module[{scalar, polynomial},
+	SingularExecute[clientSession, "ring integerCoefficients=integer,(x),dp;"];
+	scalar = SingularCall[clientSession,"number",3/2];
+	polynomial = SingularPolynomial[clientSession,{{1} -> -3/2}];
+	{FailureQ[scalar], FailureQ[polynomial], SingularEvaluate[clientSession,"x+x==2*x"]}
+], {True,True,1}, TestID -> "rational-input-never-truncates-to-an-integer"]
+
+VerificationTest[Module[{unit, expected, nonunit},
+	SingularExecute[clientSession, "ring residueCoefficients=(integer,8),(x),dp;"];
+	unit = SingularPolynomial[clientSession,{{2} -> (2^83+1)/5,{1} -> -1/3,{0} -> 1/3}];
+	expected = SingularEvaluate[clientSession,"5*x^2+5*x+3"];
+	WithCleanup[
+		nonunit = SingularPolynomial[clientSession,{{1} -> 1/3,{0} -> 1/2}];
+		{FailureQ[nonunit], MatchQ[unit,_SingularObject] && unit["String"] === expected["String"]},
+		DeleteObject[unit]; DeleteObject[expected]]
+], {True,True}, TestID -> "fractions-require-invertible-residue-denominators"]
+
 VerificationTest[
 	AllTrue[{"\\\n","\\\\\n","\\\r\n","\\\r","a\\\nb","end\r","end\r\n",FromCharacterCode[{955,92,10,128515}]},
 		SingularCall[clientSession,"string",#] === # &],

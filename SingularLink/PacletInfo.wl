@@ -1,7 +1,7 @@
 PacletObject[<|
 	"Name" -> "WolframInstitute/SingularLink",
 	"PublisherID" -> "WolframInstitute",
-	"Version" -> "0.1.1",
+	"Version" -> "0.1.2",
 	"WolframVersion" -> "15.0+",
 	"Description" -> "Compute with Singular rings, polynomials, ideals and libraries from Wolfram Language",
 	"PrimaryContext" -> "WolframInstitute`SingularLink`",

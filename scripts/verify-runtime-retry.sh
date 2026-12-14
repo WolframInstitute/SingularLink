@@ -23,7 +23,7 @@ verify_fetch_recipe() {
 
 unix_revision=$(failed_revision "$unix_run")
 verify_fetch_recipe "$unix_revision"
-git diff --exit-code "$unix_revision" HEAD -- scripts/runtime-sources.txt scripts/singular-data-path.patch \
+git diff --exit-code "$unix_revision" HEAD -- scripts/runtime-sources.txt scripts/singular-data-path.patch scripts/singular-library-modules.patch \
   scripts/COPYING.RUNTIME scripts/test-native.py SingularLink/Resources/bridge.sing
 # Compare the exact recipe outside the Windows compiler and DLL packaging blocks.
 unix_recipe() {

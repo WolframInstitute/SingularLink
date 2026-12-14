@@ -3,6 +3,10 @@ ringQ=SingularPolynomialRing[session,0,{"x","y"}];
 VerificationTest[
 	ringQ["Type"],
 	"ring", TestID -> "rational-ring"]
+VerificationTest[Module[{value = SingularPolynomial[session,{}]},
+	DeleteObject[value];
+	{SingularPolynomialRules[value][[1]], SingularPolynomialRules[ringQ][[1]]}],
+	{"SingularObjectUnavailable","SingularInvalidPolynomial"}, TestID -> "released-polynomial-and-live-wrong-type"]
 VerificationTest[
 	SingularEvaluate[session,"ringlist(basering)[1]"],
 	0, TestID -> "rational-domain"]
