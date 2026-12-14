@@ -15,7 +15,7 @@ SeeAlso: [SingularSetRing, SingularPolynomial]
 
 ## Details & Options
 
-- Use 0 for the rational field or a prime for a prime field. Names are distinct Singular identifiers. The order defaults to dp (degree reverse lexicographic). Use lp for lexicographic order. Extensions, weighted orders, quotient rings and noncommutative algebras can be declared with SingularExecute.
+- Use 0 for the rational field or a prime up to 2147483647 for a prime field. Names are distinct Singular identifiers. The order defaults to dp (degree reverse lexicographic). Use lp for lexicographic order. Extensions, weighted orders, quotient rings and noncommutative algebras can be declared with SingularExecute.
 
 | | | |
 | --- | --- | --- |

@@ -4,10 +4,10 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-
-from runtime import archived_files, check_layout, executable, host, member
 import tempfile
 import zipfile
+
+from runtime import archived_files, check_layout, executable, host, installed_path, member
 
 
 def check_paclet(path, directory):
@@ -25,6 +25,48 @@ def check_paclet(path, directory):
     program = executable(root, system)
     program.chmod(0o755)
     check(str(program.resolve()), contents, directory)
+    check_libraries(program, directory)
+
+
+def check_libraries(program, directory):
+    """Load the shipped libraries separately so a previous load cannot mask a missing module."""
+    runtime = program.resolve().parent.parent
+    libraries = sorted((runtime / installed_path(host(), 'share/singular/LIB')).glob('*.lib'))
+    if len(libraries) != 221:
+        raise ValueError(f"Expected 221 libraries for Singular 4.4.1p5, found {len(libraries)}")
+    optional = {
+        'arnoldclassify.lib': ('open: Error for link _ of type: ASCII, mode: r, name: Singularitylist',
+                              'cannot read from `Singularitylist`', '`arg_type` is not defined'),
+        'polybori.lib': ('cannot open pyobject.so',),
+        'systhreads.lib': ('cannot open systhreads.so',),
+    }
+    # Exercise the compiled procedure as well as the library loader.
+    examples = {
+        'arnold.lib': 'dimension(poshull(list(intvec(1,0),intvec(0,1))))==2',
+        'KVequiv.lib': 'nrows(derlogV(ideal(x)))==2',
+        'stanleyreisner.lib': 'getdegree(x^2*y,y)[1]==2',
+    }
+    # Test the relocated bundle even if the developer has another Singular configured.
+    environment = os.environ.copy()
+    for key in ('SINGULARPATH', 'SINGULAR_BIN_DIR', 'SINGULAR_ROOT_DIR', 'SINGULAR_DATA_DIR', 'SINGULAR_PROCS_DIR'):
+        environment.pop(key, None)
+    skipped = []
+    for lib in libraries:
+        commands = ['option(noloadLib);', f'LIB "{lib.name}";', 'ring r=0,(x,y),dp;',
+                    f'print("library check "+string({examples.get(lib.name, "6*7==42")}));', 'quit;']
+        run = subprocess.run([str(program.resolve()), '-tq', '--no-rc'], input='\n'.join(commands) + '\n',
+                             text=True, errors='replace', capture_output=True, cwd=directory, env=environment, timeout=30)
+        if run.returncode or 'library check 1' not in run.stdout.splitlines():
+            raise RuntimeError(f"{lib.name}: {run.returncode}\n{run.stdout}\n{run.stderr}")
+        output = run.stdout + '\n' + run.stderr
+        diagnostics = [line.strip()[2:] for line in output.splitlines() if line.lstrip().startswith('? ')]
+        if diagnostics:
+            causes = [message for message in diagnostics if not message.startswith(('error occurred in or before ', 'leaving '))]
+            expected = optional.get(lib.name, ())
+            if not expected or not causes or causes[0] != expected[0] or set(causes).difference(expected):
+                raise RuntimeError(f"{lib.name}: {output}")
+            skipped.append(lib.name)
+    print(f"Loaded {len(libraries)-len(skipped)} of {len(libraries)} libraries. Optional dependencies: {', '.join(skipped)}")
 
 
 def literal(path):
@@ -91,6 +133,7 @@ if __name__ == "__main__":
     group.add_argument("--archive", type=Path)
     group.add_argument("--source", type=Path)
     parser.add_argument("--executable", default=os.environ.get("SINGULARLINK_EXECUTABLE") or "Singular")
+    parser.add_argument("--bundled-libraries", action="store_true", help="check the libraries next to the relocated executable")
     arguments = parser.parse_args()
     # On Windows the absolute drive path already contains a colon.
     prefix = "SingularLink QA " if os.name == "nt" else "SingularLink: QA "
@@ -98,4 +141,7 @@ if __name__ == "__main__":
         if arguments.archive:
             check_paclet(arguments.archive, Path(tmp))
         else:
-            check(arguments.executable, arguments.source.read_bytes(), Path(tmp))
+            program = Path(shutil.which(arguments.executable) or arguments.executable).resolve()
+            check(str(program), arguments.source.read_bytes(), Path(tmp))
+            if arguments.bundled_libraries:
+                check_libraries(program, Path(tmp))

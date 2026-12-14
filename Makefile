@@ -14,7 +14,7 @@ all: check test test-native test-singular build
 
 runtime: $(RUNTIME)/unpacked/.ready
 
-$(RUNTIME)/runtime.tar.gz: scripts/build-runtime.sh scripts/runtime.py scripts/runtime-sources.txt scripts/singular-data-path.patch scripts/COPYING.RUNTIME $(WINDOWS_RUNTIME_INPUTS)
+$(RUNTIME)/runtime.tar.gz: scripts/build-runtime.sh scripts/runtime.py scripts/runtime-sources.txt scripts/singular-data-path.patch scripts/singular-library-modules.patch scripts/COPYING.RUNTIME $(WINDOWS_RUNTIME_INPUTS)
 	scripts/build-runtime.sh
 
 $(RUNTIME)/unpacked/.ready: $(RUNTIME)/runtime.tar.gz
@@ -30,7 +30,7 @@ test-singular: runtime
 	$(WITH_RUNTIME) $(WOLFRAMSCRIPT) -file scripts/test.wls live
 
 test-native: runtime
-	$(WITH_RUNTIME) python3 scripts/test-native.py --source SingularLink/Resources/bridge.sing
+	$(WITH_RUNTIME) python3 scripts/test-native.py --source SingularLink/Resources/bridge.sing $(if $(SINGULARLINK_EXECUTABLE),,--bundled-libraries)
 
 benchmark: runtime
 	$(WITH_RUNTIME) $(WOLFRAMSCRIPT) -file scripts/benchmark.wls

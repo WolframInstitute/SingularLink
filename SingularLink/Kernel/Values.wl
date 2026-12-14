@@ -1,6 +1,6 @@
 (* ::Package:: *)
 PackageExported[{SingularObject}];
-PackageScoped[{newName, encodedArgument, objectArgument, evaluateNative, guarded, decodeWire, readObject, checkReturnType}];
+PackageScoped[{newName, encodedArgument, numberLiteral, objectArgument, evaluateNative, guarded, decodeWire, readObject, checkReturnType}];
 
 SingularObject::usage = "SingularObject[sessionID, name] represents a retained native value. object[\"Type\"] gives its Singular type, object[\"String\"] gives its native text and Normal[object] requests a lossless copy. DeleteObject[object] releases it.";
 newName[] := "slv" <> StringDelete[CreateUUID[], "-"]
@@ -57,8 +57,9 @@ objectArgument[session_SingularSession, SingularObject[id_String, name_String]] 
 ]
 objectArgument[_, _] := rejected["SingularObjectUnavailable", "The Singular object is invalid."]
 
+numberLiteral[integer_Integer] := "number(" <> ToString[integer,InputForm] <> ")"
 encodedArgument[_, integer_Integer] := {ToString[integer,InputForm], {}}
-encodedArgument[_, rational_Rational] := {"(number(" <> ToString[Numerator[rational],InputForm] <> ")/number(" <> IntegerString[Denominator[rational]] <> "))", {}}
+encodedArgument[_, rational_Rational] := {"slinkRational(" <> numberLiteral[Numerator[rational]] <> "," <> numberLiteral[Denominator[rational]] <> ")", {}}
 encodedArgument[_, text_String] := {nativeQuote[text], {}}
 encodedArgument[session_SingularSession, object_SingularObject] := objectArgument[session,object]
 encodedArgument[session_SingularSession, list_List] := Module[{items = encodedArgument[session,#]& /@ list},
@@ -97,6 +98,8 @@ evaluateNative[session_SingularSession, declaration_Function, guards_List, mode_
 readObject[object : SingularObject[id_String, name_String], mode_String, seconds_ : Automatic] := rejecting@Module[
 	{session=SingularSession[id], argument, native},
 	argument = objectArgument[session,object];
+	If[mode === "Rules" && object["Type"] =!= "poly",
+		rejected["SingularInvalidPolynomial","Supply a retained Singular polynomial."]];
 	native[path_] := If[mode === "Rules", "slinkRules(" <> name <> "," <> nativeQuote[path] <> ");",
 		"slinkRetain=slinkFormat(" <> name <> "," <> nativeQuote[mode] <> "," <> nativeQuote[path] <> ");"];
 	runRequest[session, Function[path, guarded[native[path], Last[argument],path]], seconds,"Discard",

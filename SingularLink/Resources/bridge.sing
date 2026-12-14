@@ -12,6 +12,24 @@ proc slinkGroundCharacteristic()
   return(-1);
 }
 
+// Integer coefficient rings truncate native division. Structured rational
+// arguments must have an image in the active coefficient ring.
+proc slinkRational(number numeratorValue, number denominatorValue)
+{
+  number quotientValue = numeratorValue / denominatorValue;
+  if (quotientValue * denominatorValue != numeratorValue)
+  { ERROR("The rational coefficient is not representable in this ring."); }
+  return(quotientValue);
+}
+
+proc slinkCheckDenominators(list denominators)
+{
+  int i;
+  number inverseValue;
+  for (i=1; i<=size(denominators); i++)
+  { inverseValue = slinkRational(number(1),number(denominators[i])); }
+}
+
 proc slinkFormat(def value, string mode, string path)
 {
   string kind = typeof(value);
@@ -92,13 +110,27 @@ proc slinkRules(poly value, string path)
   write(destination, "poly" + slinkNewline + "rules" + slinkNewline + string(ground));
   // Index terms in the polynomial's own order. coef() can reorder them in
   // local and mixed orders, where the leading term can be a constant.
-  int termIndex;
-  int termCount = size(value);
-  poly term;
-  for (termIndex=1; termIndex<=termCount; termIndex++)
+  // Indexing a polynomial walks its terms from the head. Consume a bounded
+  // prefix at a time so large exports do not rescan the full prefix per term.
+  int remaining = size(value);
+  int termIndex, blockSize;
+  poly block, term;
+  while (remaining > 0)
   {
-    term = value[termIndex];
-    write(destination, string(leadexp(term)) + ":" + string(leadcoef(term)));
+    blockSize = remaining;
+    if (blockSize > 256)
+    {
+      blockSize = 256;
+      block = value[1..blockSize];
+      value = value - block;
+    }
+    else { block = value; }
+    for (termIndex=1; termIndex<=blockSize; termIndex++)
+    {
+      term = block[termIndex];
+      write(destination, string(leadexp(term)) + ":" + string(leadcoef(term)));
+    }
+    remaining = remaining - blockSize;
   }
   close(destination);
 }

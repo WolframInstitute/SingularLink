@@ -14,6 +14,7 @@ VerificationTest[SingularCall[SingularSession["closed"],"string",1.5][[1]],"Sing
 VerificationTest[SingularExecute[SingularSession["closed"],FromCharacterCode[{0}]][[1]],"SingularInvalidString", TestID -> "nul-source"]
 VerificationTest[SingularCall[SingularSession["closed"],"string",FromCharacterCode[{0}]][[1]],"SingularInvalidString", TestID -> "nul-data"]
 VerificationTest[SingularPolynomialRing[SingularSession["closed"],9,{"x"}][[1]],"SingularInvalidRing", TestID -> "composite-characteristic"]
+VerificationTest[SingularPolynomialRing[SingularSession["closed"],NextPrime[2^31],{"x"}][[1]],"SingularInvalidRing", TestID -> "prime-beyond-native-characteristic-limit"]
 VerificationTest[SingularPolynomialRing[SingularSession["closed"],0,{"x","x"}][[1]],"SingularInvalidRing", TestID -> "duplicate-variables"]
 VerificationTest[SingularPolynomialRing[SingularSession["closed"],0,{"x","x+1"}][[1]],"SingularInvalidRing", TestID -> "invalid-variable"]
 VerificationTest[SingularPolynomial[SingularSession["closed"],{{-1}->1}][[1]],"SingularInvalidPolynomial", TestID -> "negative-exponents"]

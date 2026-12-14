@@ -23,10 +23,16 @@ WithCleanup[
 	SingularPolynomialRing[s, 0, {"x","y","z"}];
 	Do[
 		data = Table[{k,Mod[k,5],1} -> (-1)^k (k+1)/(k+2), {k,n}];
+		measure["Import and release " <> IntegerString[n] <> " rational terms", 9,
+			Module[{p}, WithCleanup[p = SingularPolynomial[s,data], SingularCall[s,"size",p], DeleteObject[p]]], n];
 		value = SingularPolynomial[s,data];
 		measure["Export " <> IntegerString[n] <> " rational terms", 9,
 			Sort[SingularPolynomialRules[value]], Sort[data]];
 		DeleteObject[value], {n,{100,1000}}];
+	value = SingularEvaluate[s, "(x+y+z)^170"];
+	expectedTerms = Sort[CoefficientRules[Expand[(x+y+z)^170],{x,y,z}]];
+	measure["Export 14706 trinomial terms", 5, Sort[SingularPolynomialRules[value]], expectedTerms];
+	DeleteObject[value];
 	Do[
 		matrix = "benchMatrix" <> IntegerString[n];
 		SingularExecute[s,"intmat " <> matrix <> "[" <> IntegerString[n] <> "][" <> IntegerString[n] <> "];" <>

@@ -16,6 +16,7 @@ SeeAlso: [SingularEvaluate, SingularLoadLibrary, SingularPart]
 ## Details & Options
 
 - The name may be qualified as package::procedure. Arguments can be integers, rationals in an active coefficient domain, strings, nested lists and retained objects. A Wolfram list becomes a native list. Use "ReturnType" -> "Void" for procedures called for their side effects.
+- An empty list counts as one argument. A rational argument requires an invertible denominator in the active coefficient ring.
 
 | | | |
 | --- | --- | --- |
